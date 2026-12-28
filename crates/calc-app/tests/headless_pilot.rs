@@ -1,6 +1,6 @@
 use calc_app::CalculatorApp;
 use calc_core::CalcMode;
-use mako_core::{ColorMode, Locale, Point, ThemeId};
+use mako_core::{ColorMode, Locale, MotionPreference, Point, Size, ThemeId};
 use mako_test::TestHarness;
 use mako_ui::{Command, HitZone, Key, Modifiers, PaintCmd, TrafficButton};
 
@@ -355,4 +355,55 @@ fn traffic_lights_header_drag_and_altgr_input_work() {
     h.click("key-2");
     h.click("key-eq");
     assert_eq!(h.app().display_value(), "4");
+}
+
+#[test]
+fn calculator_animations_smoothly_morph_sidebar_modes_and_settle_to_idle() {
+    let mut h = TestHarness::new(CalculatorApp::new());
+    h.set_motion_preference(MotionPreference::Standard);
+    assert!(!h.is_animating());
+
+    // 1. Sidebar open animates 232 -> 460 and settles to 0% idle.
+    h.click("btn-history");
+    assert!(h.is_animating());
+    for _ in 0..10 {
+        h.step_animations(1.0 / 120.0);
+    }
+    let mid_sb = h.window_size().width;
+    assert!(mid_sb > 260.0 && mid_sb < 445.0, "mid_sb={mid_sb}");
+    let open_frames = h.settle_animations();
+    assert!(open_frames > 10);
+    assert!(!h.is_animating());
+    assert_eq!(h.window_size(), Size::new(460.0, 378.0));
+
+    // 2. Sidebar close animates 460 -> 232 and settles cleanly.
+    h.click("btn-history");
+    assert!(h.is_animating());
+    let close_frames = h.settle_animations();
+    assert!(close_frames > 15);
+    assert!(!h.is_animating());
+    assert_eq!(h.window_size(), Size::new(232.0, 378.0));
+
+    // 3. Basic -> Scientific animates 232 -> 592 smoothly.
+    h.press_key(
+        Key::Character("2".into()),
+        Modifiers {
+            ctrl: true,
+            ..Modifiers::default()
+        },
+    );
+    assert!(h.is_animating());
+    for _ in 0..10 {
+        h.step_animations(1.0 / 120.0);
+    }
+    let mid_sci = h.window_size().width;
+    assert!(mid_sci > 270.0 && mid_sci < 570.0, "mid_sci={mid_sci}");
+    let _ = h.settle_animations();
+    assert_eq!(h.window_size(), Size::new(592.0, 378.0));
+
+    // 4. Settled idle frame emits zero dirty rects.
+    let _ = h.render();
+    let idle = h.render();
+    assert!(!idle.animating);
+    assert!(idle.dirty_rects.is_empty());
 }

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use calc_app::CalculatorApp;
 use calc_core::{HistoryEntry, now_unix_seconds};
-use mako_core::{Color, ColorMode, Locale, ThemeId};
+use mako_core::{Color, ColorMode, Locale, MotionPreference, ThemeId};
 use mako_test::TestHarness;
 use mako_ui::{Key, Modifiers, TrafficButton};
 
@@ -133,4 +133,40 @@ fn render_visual_audit_snapshots() {
     h_basic
         .write_snapshot_png(2.0, light_bg, dir.join("08_basic_macos10_light_2x.png"))
         .expect("write 08_basic_macos10_light_2x.png");
+
+    // 7. Mid-motion sidebar opening (Standard motion, ~55% open) to verify zero text squish.
+    let mut app_mid = CalculatorApp::new();
+    app_mid.load_history(realistic_history());
+    let mut h_mid = TestHarness::new(app_mid);
+    h_mid.set_locale(Locale::PtBr);
+    h_mid.set_motion_preference(MotionPreference::Standard);
+    h_mid.click("btn-history");
+    for _ in 0..14 {
+        h_mid.step_animations(1.0 / 120.0);
+    }
+    h_mid
+        .write_snapshot_png(2.0, dark_bg, dir.join("09_mid_sidebar_open_2x.png"))
+        .expect("write 09_mid_sidebar_open_2x.png");
+
+    // 8. Mid-motion Basic -> Scientific morph + active button press micro-squish.
+    let mut h_sci_mid = TestHarness::new(CalculatorApp::new());
+    h_sci_mid.set_locale(Locale::PtBr);
+    h_sci_mid.set_motion_preference(MotionPreference::Standard);
+    h_sci_mid.press_key(
+        Key::Character("2".into()),
+        Modifiers {
+            ctrl: true,
+            ..Modifiers::default()
+        },
+    );
+    for _ in 0..14 {
+        h_sci_mid.step_animations(1.0 / 120.0);
+    }
+    h_sci_mid.press_down("key-7");
+    for _ in 0..8 {
+        h_sci_mid.step_animations(1.0 / 120.0);
+    }
+    h_sci_mid
+        .write_snapshot_png(2.0, dark_bg, dir.join("10_mid_sci_morph_and_press_2x.png"))
+        .expect("write 10_mid_sci_morph_and_press_2x.png");
 }
