@@ -1,0 +1,20 @@
+[package]
+name = "calc-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mako-calculator"
+path = "src/main.rs"
+
+[dependencies]
+calc-core.workspace = true
+mako-core.workspace = true
+mako-platform.workspace = true
+mako-theme.workspace = true
+mako-ui.workspace = true
+
+[dev-dependencies]
+mako-test.workspace = true
