@@ -2,7 +2,7 @@
 
 Concise, non-negotiable engineering rules for humans and AI agents working on `mako-calculator`.
 
-## Hard Rules (Enforced in CI)
+## Hard Rules (Enforced by `cargo test`)
 
 1. **Max 500 lines per `.rs` file.** Split into focused modules before hitting the limit.
 2. **`#![forbid(unsafe_code)]` in 100% of crates.** This app contains zero `unsafe` code.
@@ -16,6 +16,5 @@ Concise, non-negotiable engineering rules for humans and AI agents working on `m
 1. **Challenge structural issues:** If you notice broken logic, missing `mako-sdk` primitives, or an emerging workaround, **STOP and tell the user** before editing.
 2. **One failing test per requirement (TDD):** For every requested item (e.g., window-resize bug + context-menu bug), write a failing headless `mako-test` for **each item** first.
 3. **Mandatory verification before completion:**
-   - Run `scripts/check-rules.ps1` (Windows) or `scripts/check-rules.sh` (Linux).
-   - Once the Rust workspace exists, run `cargo clippy` and `cargo test`.
+   - Run `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` (includes `architecture_rules`).
    - Report a **Requirement → File(s) → Test → Status** matrix proving **every** requested item was satisfied.
