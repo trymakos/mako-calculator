@@ -204,3 +204,37 @@ fn header_empty_space_is_draggable_caption() {
         HitZone::Client
     );
 }
+
+#[test]
+fn theme_toggle_stays_in_sync_after_external_theme_and_color_mode_change() {
+    let mut h = TestHarness::new(CalculatorApp::new());
+    h.set_theme(ThemeId::MacOs10);
+    h.set_color_mode(mako_core::ColorMode::Light);
+    assert_eq!(h.theme().id, ThemeId::MacOs10);
+    assert_eq!(h.theme().mode, mako_core::ColorMode::Light);
+
+    // First click on btn-theme must immediately switch MacOs10 -> GoldenGate (not no-op!).
+    h.click("btn-theme");
+    assert_eq!(h.theme().id, ThemeId::GoldenGate);
+
+    // ContextMenu color-mode toggle must immediately switch Light -> Dark.
+    h.right_click_node("display-value");
+    h.click_menu_item("menu-color-mode");
+    assert_eq!(h.theme().mode, mako_core::ColorMode::Dark);
+}
+
+#[test]
+fn altgr_character_input_works_on_pt_br_keyboards() {
+    let mut h = TestHarness::new(CalculatorApp::new());
+    h.click("key-8");
+    // Windows AltGr reports ctrl=true AND alt=true simultaneously.
+    let altgr = Modifiers {
+        ctrl: true,
+        alt: true,
+        ..Modifiers::default()
+    };
+    h.press_key(Key::Character("/".into()), altgr);
+    h.click("key-2");
+    h.click("key-eq");
+    assert_eq!(h.app().display_value(), "4");
+}

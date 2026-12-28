@@ -31,8 +31,8 @@ pub enum CalcMessage {
     CopyResult,
     RequestPaste,
     PasteText(String),
-    ToggleTheme,
-    ToggleColorMode,
+    SetTheme(ThemeId),
+    SetColorMode(ColorMode),
 }
 
 /// Declarative Mako Calculator application (Phase 0 pilot).
@@ -41,8 +41,6 @@ pub struct CalculatorApp {
     engine: CalcEngine,
     mode: CalcMode,
     history_open: bool,
-    active_theme: ThemeId,
-    active_color_mode: ColorMode,
 }
 
 impl Default for CalculatorApp {
@@ -57,8 +55,6 @@ impl CalculatorApp {
             engine: CalcEngine::new(),
             mode: CalcMode::Basic,
             history_open: false,
-            active_theme: ThemeId::GoldenGate,
-            active_color_mode: ColorMode::Dark,
         }
     }
 
@@ -102,15 +98,19 @@ impl CalculatorApp {
                         .height(HEADER_BTN_SIZE),
                 )
                 .into_element(),
-            Element::button("btn-theme", era_glyph, CalcMessage::ToggleTheme)
-                .role(ButtonRole::Toolbar)
-                .font_size(11.0)
-                .style(
-                    LayoutStyle::default()
-                        .width(HEADER_BTN_SIZE)
-                        .height(HEADER_BTN_SIZE),
-                )
-                .into_element(),
+            Element::button(
+                "btn-theme",
+                era_glyph,
+                CalcMessage::SetTheme(ctx.theme_id().toggle()),
+            )
+            .role(ButtonRole::Toolbar)
+            .font_size(11.0)
+            .style(
+                LayoutStyle::default()
+                    .width(HEADER_BTN_SIZE)
+                    .height(HEADER_BTN_SIZE),
+            )
+            .into_element(),
         ])
         .id("toolbar")
         .style(
@@ -224,11 +224,15 @@ impl CalculatorApp {
                 CalcMessage::ToggleHistory,
             ),
             MenuItem::Separator,
-            MenuItem::action("menu-theme", s.menu_switch_theme, CalcMessage::ToggleTheme),
+            MenuItem::action(
+                "menu-theme",
+                s.menu_switch_theme,
+                CalcMessage::SetTheme(ctx.theme_id().toggle()),
+            ),
             MenuItem::action(
                 "menu-color-mode",
                 s.menu_toggle_color_mode,
-                CalcMessage::ToggleColorMode,
+                CalcMessage::SetColorMode(ctx.color_mode().toggle()),
             ),
         ])
     }
@@ -263,14 +267,8 @@ impl MakoApp for CalculatorApp {
             CalcMessage::PasteText(text) => {
                 let _ = self.engine.paste_text(&text);
             }
-            CalcMessage::ToggleTheme => {
-                self.active_theme = self.active_theme.toggle();
-                return vec![Command::SetTheme(self.active_theme)];
-            }
-            CalcMessage::ToggleColorMode => {
-                self.active_color_mode = self.active_color_mode.toggle();
-                return vec![Command::SetColorMode(self.active_color_mode)];
-            }
+            CalcMessage::SetTheme(id) => return vec![Command::SetTheme(id)],
+            CalcMessage::SetColorMode(mode) => return vec![Command::SetColorMode(mode)],
         }
         Vec::new()
     }
@@ -295,7 +293,8 @@ impl MakoApp for CalculatorApp {
     }
 
     fn on_key(&self, event: KeyEvent) -> Option<Self::Message> {
-        if event.modifiers.ctrl || event.modifiers.meta {
+        // Ignore Ctrl+Alt (AltGr on Windows pt-BR ABNT2 keyboards) so printable symbols pass through.
+        if (event.modifiers.ctrl && !event.modifiers.alt) || event.modifiers.meta {
             if let Key::Character(ref ch) = event.key {
                 match ch.to_ascii_lowercase().as_str() {
                     "c" => return Some(CalcMessage::CopyResult),

@@ -221,9 +221,16 @@ impl CalcEngine {
         }
         let val = self.current_value();
         let result = match op {
-            ScientificOp::Sin => val.to_radians().sin(),
-            ScientificOp::Cos => val.to_radians().cos(),
-            ScientificOp::Tan => val.to_radians().tan(),
+            ScientificOp::Sin => snap_trig_zero(val.to_radians().sin()),
+            ScientificOp::Cos => snap_trig_zero(val.to_radians().cos()),
+            ScientificOp::Tan => {
+                let rad = val.to_radians();
+                if rad.cos().abs() < 1e-12 {
+                    self.set_error();
+                    return;
+                }
+                snap_trig_zero(rad.tan())
+            }
             ScientificOp::Sqrt => {
                 if val < 0.0 {
                     self.set_error();
@@ -355,14 +362,26 @@ impl CalcEngine {
     }
 }
 
+fn snap_trig_zero(v: f64) -> f64 {
+    if v.abs() < 1e-12 { 0.0 } else { v }
+}
+
 fn format_number(value: f64) -> String {
-    if value == 0.0 || value.abs() < 1e-13 {
+    if value == 0.0 {
         return "0".to_string();
     }
-    // Round to 12 significant digits to eliminate IEEE-754 noise (e.g., 0.1 + 0.2 => 0.3).
-    let rounded = format!("{value:.12}");
+    let abs = value.abs();
+    if !(1e-9..1e12).contains(&abs) {
+        let raw = format!("{value:.6e}");
+        if let Some((mantissa, exp)) = raw.split_once('e') {
+            let trimmed_m = mantissa.trim_end_matches('0').trim_end_matches('.');
+            return format!("{trimmed_m}e{exp}");
+        }
+        return raw;
+    }
+    let rounded = format!("{value:.10}");
     let trimmed = rounded.trim_end_matches('0').trim_end_matches('.');
-    if trimmed == "-0" {
+    if trimmed == "-0" || trimmed.is_empty() {
         "0".to_string()
     } else {
         trimmed.to_string()
@@ -404,5 +423,30 @@ mod tests {
         assert!(calc.paste_text("144"));
         calc.apply_scientific(ScientificOp::Sqrt);
         assert_eq!(calc.display(), "12");
+    }
+
+    #[test]
+    fn scientific_extremes_use_compact_notation_and_tan_90_errors() {
+        let mut calc = CalcEngine::new();
+        assert!(calc.paste_text("100"));
+        calc.apply_scientific(ScientificOp::Exp);
+        assert!(
+            calc.display().contains('e') && calc.display().len() <= 16,
+            "large result must use compact scientific notation, got {}",
+            calc.display()
+        );
+
+        calc.clear_all();
+        assert!(calc.paste_text("10"));
+        calc.set_binary_op(BinaryOp::Pow);
+        assert!(calc.paste_text("-14"));
+        calc.evaluate();
+        assert_ne!(calc.display(), "0", "1e-14 must not silently clamp to 0");
+        assert!(calc.display().contains('e'));
+
+        calc.clear_all();
+        assert!(calc.paste_text("90"));
+        calc.apply_scientific(ScientificOp::Tan);
+        assert!(calc.is_error(), "tan(90 deg) pole must produce Error");
     }
 }
