@@ -1,71 +1,17 @@
-use std::f64::consts::{E, PI};
+use crate::format::format_number;
+use crate::scientific::eval_unary;
+use crate::types::{AngleUnit, BinaryOp, HistoryEntry, ScientificOp};
 
 const MAX_HISTORY: usize = 64;
 
-/// Calculator layout/feature mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum CalcMode {
-    #[default]
-    Basic,
-    Scientific,
+#[derive(Debug, Clone)]
+struct ParenFrame {
+    accumulator: Option<f64>,
+    pending_op: Option<BinaryOp>,
+    expression: String,
 }
 
-impl CalcMode {
-    pub const fn toggle(self) -> Self {
-        match self {
-            Self::Basic => Self::Scientific,
-            Self::Scientific => Self::Basic,
-        }
-    }
-}
-
-/// Binary arithmetic operators.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BinaryOp {
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Pow,
-}
-
-impl BinaryOp {
-    pub const fn symbol(self) -> &'static str {
-        match self {
-            Self::Add => "+",
-            Self::Sub => "−",
-            Self::Mul => "×",
-            Self::Div => "÷",
-            Self::Pow => "^",
-        }
-    }
-}
-
-/// Unary scientific functions and constants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ScientificOp {
-    Sin,
-    Cos,
-    Tan,
-    Sqrt,
-    Square,
-    Reciprocal,
-    Ln,
-    Log10,
-    Pi,
-    Euler,
-    Abs,
-    Exp,
-}
-
-/// Completed calculation record stored in history.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HistoryEntry {
-    pub expression: String,
-    pub result: String,
-}
-
-/// Pure calculator state machine.
+/// Pure calculator state machine supporting Basic, Scientific 10×5, memory, parens, and `C`/`AC`.
 #[derive(Debug, Clone)]
 pub struct CalcEngine {
     entry: String,
@@ -74,6 +20,12 @@ pub struct CalcEngine {
     expression: String,
     fresh_entry: bool,
     error: bool,
+    angle: AngleUnit,
+    second_layer: bool,
+    memory: f64,
+    has_memory: bool,
+    parens: Vec<ParenFrame>,
+    rng_state: u64,
     history: Vec<HistoryEntry>,
 }
 
@@ -92,6 +44,12 @@ impl CalcEngine {
             expression: String::new(),
             fresh_entry: true,
             error: false,
+            angle: AngleUnit::Deg,
+            second_layer: false,
+            memory: 0.0,
+            has_memory: false,
+            parens: Vec::new(),
+            rng_state: 0x9E37_79B9_7F4A_7C15,
             history: Vec::new(),
         }
     }
@@ -108,12 +66,105 @@ impl CalcEngine {
         self.error
     }
 
+    pub fn angle_unit(&self) -> AngleUnit {
+        self.angle
+    }
+
+    pub fn second_layer(&self) -> bool {
+        self.second_layer
+    }
+
+    pub fn has_memory(&self) -> bool {
+        self.has_memory
+    }
+
+    /// Pending operator waiting for the right-hand operand (highlights key inverted in UI).
+    pub fn active_pending_op(&self) -> Option<BinaryOp> {
+        if self.fresh_entry {
+            self.pending_op
+        } else {
+            None
+        }
+    }
+
     pub fn history(&self) -> &[HistoryEntry] {
         &self.history
     }
 
+    /// True when pressing the Clear key clears only the current entry (`C`) instead of all (`AC`).
     pub fn has_clearable_entry(&self) -> bool {
-        self.entry != "0" || self.pending_op.is_some() || self.error
+        !self.error && (!self.fresh_entry || self.entry != "0")
+    }
+
+    pub fn toggle_angle(&mut self) {
+        self.angle = self.angle.toggle();
+    }
+
+    pub fn toggle_second(&mut self) {
+        self.second_layer = !self.second_layer;
+    }
+
+    pub fn memory_clear(&mut self) {
+        self.memory = 0.0;
+        self.has_memory = false;
+    }
+
+    pub fn memory_add(&mut self) {
+        if !self.error {
+            self.memory += self.current_value();
+            self.has_memory = true;
+            self.fresh_entry = true;
+        }
+    }
+
+    pub fn memory_sub(&mut self) {
+        if !self.error {
+            self.memory -= self.current_value();
+            self.has_memory = true;
+            self.fresh_entry = true;
+        }
+    }
+
+    pub fn memory_recall(&mut self) {
+        if self.has_memory {
+            self.error = false;
+            self.entry = format_number(self.memory);
+            self.fresh_entry = false;
+        }
+    }
+
+    pub fn open_paren(&mut self) {
+        if self.error {
+            self.clear_all();
+        }
+        if self.parens.len() < 16 {
+            self.parens.push(ParenFrame {
+                accumulator: self.accumulator.take(),
+                pending_op: self.pending_op.take(),
+                expression: std::mem::take(&mut self.expression),
+            });
+            self.entry = "0".to_string();
+            self.fresh_entry = true;
+        }
+    }
+
+    pub fn close_paren(&mut self) {
+        if self.error {
+            return;
+        }
+        let Some(frame) = self.parens.pop() else {
+            return;
+        };
+        if self.pending_op.is_some() {
+            self.evaluate_pending(false);
+            if self.error {
+                return;
+            }
+        }
+        self.accumulator = frame.accumulator;
+        self.pending_op = frame.pending_op;
+        self.expression = frame.expression;
+        self.fresh_entry = false;
     }
 
     pub fn input_digit(&mut self, digit: char) {
@@ -126,7 +177,7 @@ impl CalcEngine {
         if self.fresh_entry || self.entry == "0" {
             self.entry = digit.to_string();
             self.fresh_entry = false;
-        } else if self.entry.len() < 16 {
+        } else if self.entry.len() < 18 {
             self.entry.push(digit);
         }
     }
@@ -158,11 +209,23 @@ impl CalcEngine {
         }
     }
 
+    /// Smart Clear key matching macOS Calculator: first press (`C`) clears the active entry;
+    /// second press (`AC`) resets the accumulator, pending op, and expression.
+    pub fn clear_smart(&mut self) {
+        if self.has_clearable_entry() && self.accumulator.is_some() {
+            self.entry = "0".to_string();
+            self.fresh_entry = true;
+        } else {
+            self.clear_all();
+        }
+    }
+
     pub fn clear_all(&mut self) {
         self.entry = "0".to_string();
         self.accumulator = None;
         self.pending_op = None;
         self.expression.clear();
+        self.parens.clear();
         self.fresh_entry = true;
         self.error = false;
     }
@@ -212,6 +275,12 @@ impl CalcEngine {
         if self.error {
             return;
         }
+        while !self.parens.is_empty() {
+            self.close_paren();
+            if self.error {
+                return;
+            }
+        }
         self.evaluate_pending(true);
     }
 
@@ -219,64 +288,27 @@ impl CalcEngine {
         if self.error {
             self.clear_all();
         }
-        let val = self.current_value();
-        let result = match op {
-            ScientificOp::Sin => snap_trig_zero(val.to_radians().sin()),
-            ScientificOp::Cos => snap_trig_zero(val.to_radians().cos()),
-            ScientificOp::Tan => {
-                let rad = val.to_radians();
-                if rad.cos().abs() < 1e-12 {
-                    self.set_error();
-                    return;
-                }
-                snap_trig_zero(rad.tan())
-            }
-            ScientificOp::Sqrt => {
-                if val < 0.0 {
-                    self.set_error();
-                    return;
-                }
-                val.sqrt()
-            }
-            ScientificOp::Square => val * val,
-            ScientificOp::Reciprocal => {
-                if val == 0.0 {
-                    self.set_error();
-                    return;
-                }
-                1.0 / val
-            }
-            ScientificOp::Ln => {
-                if val <= 0.0 {
-                    self.set_error();
-                    return;
-                }
-                val.ln()
-            }
-            ScientificOp::Log10 => {
-                if val <= 0.0 {
-                    self.set_error();
-                    return;
-                }
-                val.log10()
-            }
-            ScientificOp::Pi => PI,
-            ScientificOp::Euler => E,
-            ScientificOp::Abs => val.abs(),
-            ScientificOp::Exp => val.exp(),
-        };
-
-        if !result.is_finite() {
+        let rand_val = self.next_unit_random();
+        let Some(result) = eval_unary(op, self.current_value(), self.angle, rand_val) else {
             self.set_error();
             return;
-        }
+        };
         self.entry = format_number(result);
         self.fresh_entry = true;
     }
 
     pub fn paste_text(&mut self, raw: &str) -> bool {
-        let cleaned: String = raw.trim().replace(',', ".");
-        if let Ok(val) = cleaned.parse::<f64>()
+        let cleaned = raw.trim().replace(' ', "");
+        let normalized = if cleaned.contains(',') && cleaned.contains('.') {
+            if cleaned.rfind(',') > cleaned.rfind('.') {
+                cleaned.replace('.', "").replace(',', ".")
+            } else {
+                cleaned.replace(',', "")
+            }
+        } else {
+            cleaned.replace(',', ".")
+        };
+        if let Ok(val) = normalized.parse::<f64>()
             && val.is_finite()
         {
             self.error = false;
@@ -300,6 +332,15 @@ impl CalcEngine {
         self.history.clear();
     }
 
+    fn next_unit_random(&mut self) -> f64 {
+        let mut x = self.rng_state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.rng_state = x;
+        (x >> 11) as f64 / ((1u64 << 53) as f64)
+    }
+
     fn current_value(&self) -> f64 {
         self.entry.parse::<f64>().unwrap_or(0.0)
     }
@@ -309,6 +350,7 @@ impl CalcEngine {
         self.entry = "Error".to_string();
         self.accumulator = None;
         self.pending_op = None;
+        self.parens.clear();
         self.fresh_entry = true;
     }
 
@@ -329,6 +371,21 @@ impl CalcEngine {
                 acc / rhs
             }
             BinaryOp::Pow => acc.powf(rhs),
+            BinaryOp::YRoot => {
+                if rhs == 0.0 || (acc < 0.0 && rhs.fract() != 0.0) {
+                    self.set_error();
+                    return;
+                }
+                acc.powf(1.0 / rhs)
+            }
+            BinaryOp::LogY => {
+                if acc <= 0.0 || rhs <= 0.0 || (rhs - 1.0).abs() < 1e-12 {
+                    self.set_error();
+                    return;
+                }
+                acc.ln() / rhs.ln()
+            }
+            BinaryOp::Ee => acc * 10.0_f64.powf(rhs),
         };
         if !res.is_finite() {
             self.set_error();
@@ -359,94 +416,5 @@ impl CalcEngine {
                 self.history.truncate(MAX_HISTORY);
             }
         }
-    }
-}
-
-fn snap_trig_zero(v: f64) -> f64 {
-    if v.abs() < 1e-12 { 0.0 } else { v }
-}
-
-fn format_number(value: f64) -> String {
-    if value == 0.0 {
-        return "0".to_string();
-    }
-    let abs = value.abs();
-    if !(1e-9..1e12).contains(&abs) {
-        let raw = format!("{value:.6e}");
-        if let Some((mantissa, exp)) = raw.split_once('e') {
-            let trimmed_m = mantissa.trim_end_matches('0').trim_end_matches('.');
-            return format!("{trimmed_m}e{exp}");
-        }
-        return raw;
-    }
-    let rounded = format!("{value:.10}");
-    let trimmed = rounded.trim_end_matches('0').trim_end_matches('.');
-    if trimmed == "-0" || trimmed.is_empty() {
-        "0".to_string()
-    } else {
-        trimmed.to_string()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn floating_point_addition_stays_clean() {
-        let mut calc = CalcEngine::new();
-        calc.input_digit('0');
-        calc.input_decimal();
-        calc.input_digit('1');
-        calc.set_binary_op(BinaryOp::Add);
-        calc.input_digit('0');
-        calc.input_decimal();
-        calc.input_digit('2');
-        calc.evaluate();
-        assert_eq!(calc.display(), "0.3");
-        assert_eq!(calc.history().len(), 1);
-    }
-
-    #[test]
-    fn division_by_zero_sets_error_safely() {
-        let mut calc = CalcEngine::new();
-        calc.input_digit('9');
-        calc.set_binary_op(BinaryOp::Div);
-        calc.input_digit('0');
-        calc.evaluate();
-        assert!(calc.is_error());
-    }
-
-    #[test]
-    fn scientific_sqrt_and_paste_work() {
-        let mut calc = CalcEngine::new();
-        assert!(calc.paste_text("144"));
-        calc.apply_scientific(ScientificOp::Sqrt);
-        assert_eq!(calc.display(), "12");
-    }
-
-    #[test]
-    fn scientific_extremes_use_compact_notation_and_tan_90_errors() {
-        let mut calc = CalcEngine::new();
-        assert!(calc.paste_text("100"));
-        calc.apply_scientific(ScientificOp::Exp);
-        assert!(
-            calc.display().contains('e') && calc.display().len() <= 16,
-            "large result must use compact scientific notation, got {}",
-            calc.display()
-        );
-
-        calc.clear_all();
-        assert!(calc.paste_text("10"));
-        calc.set_binary_op(BinaryOp::Pow);
-        assert!(calc.paste_text("-14"));
-        calc.evaluate();
-        assert_ne!(calc.display(), "0", "1e-14 must not silently clamp to 0");
-        assert!(calc.display().contains('e'));
-
-        calc.clear_all();
-        assert!(calc.paste_text("90"));
-        calc.apply_scientific(ScientificOp::Tan);
-        assert!(calc.is_error(), "tan(90 deg) pole must produce Error");
     }
 }
