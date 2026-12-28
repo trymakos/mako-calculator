@@ -188,6 +188,104 @@ fn left_history_sidebar_extends_to_460x378_and_relocates_traffic_lights() {
 }
 
 #[test]
+fn history_sidebar_groups_by_date_scrolls_with_wheel_and_shows_overlay_scrollbar() {
+    let mut h = TestHarness::new(CalculatorApp::new());
+    for i in 1..=9 {
+        h.click("key-1");
+        h.click("key-add");
+        h.click(if i % 2 == 0 { "key-2" } else { "key-3" });
+        h.click("key-eq");
+    }
+    h.click("btn-history");
+    assert!(h.has_node("history-bucket-0"));
+    assert!(
+        h.sidebar_max_scroll() > 10.0,
+        "9 entries must overflow 319 DIP sidebar"
+    );
+    let frame = h.render();
+    assert!(
+        frame
+            .paint_list
+            .commands
+            .iter()
+            .any(|c| matches!(c, PaintCmd::OverlayScrollbar { .. })),
+        "overflowing history sidebar must paint thin overlay scrollbar"
+    );
+    // Mouse wheel over sidebar scrolls smoothly.
+    assert!(h.scroll_at(Point::new(100.0, 200.0), -2.0));
+    // Wheel outside sidebar (over keypad) must not scroll sidebar.
+    assert!(!h.scroll_at(Point::new(350.0, 250.0), -2.0));
+}
+
+#[test]
+fn programmer_mode_supports_hex_binary_panel_bit_toggle_and_base_gating() {
+    let mut h = TestHarness::new(CalculatorApp::new());
+    h.click("btn-mode");
+    assert!(h.menu_item_ids().contains(&"menu-programmer".to_string()));
+    h.click_menu_item("menu-programmer");
+    assert_eq!(h.app().mode(), CalcMode::Programmer);
+    let sz = h.window_size();
+    assert_eq!(sz.width, 516.0, "Programmer width must match Mako 516 DIP");
+    h.assert_no_clipped_buttons();
+
+    // In default DEC base, hex key A is disabled so clicking it leaves 0 unchanged.
+    let a_rect = h.rect("prog-a");
+    let a_pt = Point::new(
+        a_rect.x + a_rect.width * 0.5,
+        a_rect.y + a_rect.height * 0.5,
+    );
+    assert_eq!(h.hit_zone(a_pt), HitZone::Client);
+
+    // Switch to HEX and enter FF -> 255 in DEC.
+    h.click("prog-base-hex");
+    h.click("prog-ff");
+    assert_eq!(h.app().display_value(), "FF");
+    h.click("prog-base-dec");
+    assert_eq!(h.app().display_value(), "255");
+
+    // Open 64-bit interactive binary panel and toggle bit 0 (255 -> 254).
+    let h_closed = h.window_size().height;
+    h.click("prog-binary");
+    assert!(h.window_size().height > h_closed + 50.0);
+    h.click("prog-bit-0");
+    assert_eq!(h.app().display_value(), "254");
+    h.assert_no_clipped_buttons();
+
+    // Opening History sidebar while in Programmer mode extends window cleanly and recalls into Programmer.
+    h.click("prog-base-hex");
+    h.click("prog-and");
+    h.click("key-0");
+    h.click("prog-f");
+    h.click("key-eq");
+    assert_eq!(h.app().display_value(), "E");
+    h.click("btn-history");
+    h.assert_no_clipped_buttons();
+    h.click("key-clear");
+    h.click("key-clear");
+    h.click("history-item-0");
+    assert_eq!(h.app().display_value(), "E");
+    h.click("btn-history");
+
+    // Ctrl+3 shortcut toggles back cleanly from Basic.
+    h.press_key(
+        Key::Character("1".into()),
+        Modifiers {
+            ctrl: true,
+            ..Modifiers::default()
+        },
+    );
+    assert_eq!(h.app().mode(), CalcMode::Basic);
+    h.press_key(
+        Key::Character("3".into()),
+        Modifiers {
+            ctrl: true,
+            ..Modifiers::default()
+        },
+    );
+    assert_eq!(h.app().mode(), CalcMode::Programmer);
+}
+
+#[test]
 fn right_click_context_menu_switches_themes_and_color_mode_cleanly() {
     let mut h = TestHarness::new(CalculatorApp::new());
     h.click("key-5");

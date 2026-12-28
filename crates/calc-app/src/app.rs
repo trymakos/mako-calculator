@@ -1,17 +1,53 @@
-use calc_core::{BinaryOp, CalcEngine, CalcMode, ScientificOp, format_localized};
+use calc_core::{
+    BinaryOp, CalcEngine, CalcMode, ProgBase, ProgOp, ProgrammerState, ScientificOp,
+    format_expression_localized, format_localized,
+};
 use mako_core::{ColorMode, Edges, Locale, ThemeId};
 use mako_theme::{ButtonRole, SurfaceRole};
 use mako_ui::{
-    Align, Command, ContextMenu, Element, FontWeight, IconKind, Justify, Key, KeyEvent, Label,
-    LayoutStyle, MakoApp, MenuItem, TextAlign, ViewContext, WindowScaffold,
+    Align, Command, Element, IconKind, Justify, Key, KeyEvent, Label, LayoutStyle, MakoApp,
+    TextAlign, ViewContext, WindowScaffold,
 };
 
+use crate::history_ui::build_history_sidebar;
 use crate::i18n::strings;
 use crate::keypad::build_keypad;
+use crate::menus::{build_context_menu, build_mode_menu};
+use crate::programmer_ui::build_programmer_view;
 
 const SIDEBAR_W: f32 = 220.0;
 const DISPLAY_SIZES_DIP: [f32; 7] = [48.0, 44.0, 40.0, 36.0, 32.0, 28.0, 26.0];
 const DISPLAY_FADE_DIP: f32 = 24.0;
+
+/// Programmer-mode specific intents.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProgMsg {
+    Digit(u8),
+    AppendFF,
+    Append00,
+    Backspace,
+    Clear,
+    SetBase(ProgBase),
+    CycleWord,
+    ToggleSigned,
+    CycleChar,
+    ToggleBinary,
+    ToggleBit(u8),
+    BitwiseNot,
+    Negate,
+    TwosComp,
+    OnesComp,
+    ShiftLeft1,
+    ShiftRight1,
+    RotateLeft,
+    RotateRight,
+    ByteFlip,
+    WordFlip,
+    OpenParen,
+    CloseParen,
+    Op(ProgOp),
+    Evaluate,
+}
 
 /// Semantic intents dispatched by `CalculatorApp`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,8 +69,8 @@ pub enum CalcMessage {
     ToggleSecond,
     ToggleAngle,
     Evaluate,
+    Prog(ProgMsg),
     SetMode(CalcMode),
-    ToggleMode,
     ToggleHistory,
     RecallHistory(usize),
     ClearHistory,
@@ -46,12 +82,14 @@ pub enum CalcMessage {
     NoOp,
 }
 
-/// Declarative Mako Calculator application matching Mako's exact layout and multi-era themes.
+/// Declarative Mako Calculator supporting Basic, Scientific 10×5, Programmer 7×6, and History.
 #[derive(Debug, Clone)]
 pub struct CalculatorApp {
     engine: CalcEngine,
+    prog: ProgrammerState,
     mode: CalcMode,
     history_open: bool,
+    selected_history: Option<usize>,
 }
 
 impl Default for CalculatorApp {
@@ -64,13 +102,18 @@ impl CalculatorApp {
     pub fn new() -> Self {
         Self {
             engine: CalcEngine::new(),
+            prog: ProgrammerState::new(),
             mode: CalcMode::Basic,
             history_open: false,
+            selected_history: None,
         }
     }
 
-    pub fn display_value(&self) -> &str {
-        self.engine.display()
+    pub fn display_value(&self) -> String {
+        match self.mode {
+            CalcMode::Programmer => self.prog.format_in_base(self.prog.base, ','),
+            CalcMode::Basic | CalcMode::Scientific => self.engine.display().to_string(),
+        }
     }
 
     pub fn mode(&self) -> CalcMode {
@@ -79,6 +122,14 @@ impl CalculatorApp {
 
     pub fn history_open(&self) -> bool {
         self.history_open
+    }
+
+    pub fn programmer(&self) -> &ProgrammerState {
+        &self.prog
+    }
+
+    pub fn load_history(&mut self, entries: Vec<calc_core::HistoryEntry>) {
+        self.engine.set_history(entries);
     }
 
     fn build_header_left(&self, ctx: &ViewContext<'_>) -> Element<CalcMessage> {
@@ -97,81 +148,32 @@ impl CalculatorApp {
             .icon(IconKind::CalculatorMode)
             .role(ButtonRole::Toolbar)
             .circular()
-            .opens_menu(self.build_mode_menu(ctx))
+            .opens_menu(build_mode_menu(self.mode, self.history_open, ctx))
             .style(LayoutStyle::default().width(sz).height(sz))
             .into_element()
     }
 
     fn build_sidebar_header(&self, ctx: &ViewContext<'_>) -> Element<CalcMessage> {
         let sz = ctx.theme().chrome.header_btn_size;
-        let mut items = Vec::new();
-        if !self.engine.history().is_empty() {
-            items.push(
-                Element::button("btn-clear-history", "", CalcMessage::ClearHistory)
-                    .icon(IconKind::Trash)
-                    .role(ButtonRole::Toolbar)
-                    .circular()
-                    .style(LayoutStyle::default().width(sz).height(sz))
-                    .into_element(),
-            );
-        }
-        items.push(
+        let empty = self.engine.history().is_empty();
+        Element::hstack(vec![
+            Element::button("btn-clear-history", "", CalcMessage::ClearHistory)
+                .icon(IconKind::Trash)
+                .role(ButtonRole::Toolbar)
+                .circular()
+                .disabled(empty)
+                .style(LayoutStyle::default().width(sz).height(sz))
+                .into_element(),
             Element::button("btn-history", "", CalcMessage::ToggleHistory)
                 .icon(IconKind::Sidebar)
                 .role(ButtonRole::Toolbar)
                 .circular()
                 .style(LayoutStyle::default().width(sz).height(sz))
                 .into_element(),
-        );
-        Element::hstack(items)
-            .id("sidebar-header")
-            .style(LayoutStyle::default().gap(6.0).align(Align::Center))
-            .into_element()
-    }
-
-    fn build_history_sidebar(&self, ctx: &ViewContext<'_>) -> Element<CalcMessage> {
-        let s = strings(ctx.locale);
-        let mut rows = vec![
-            Label::new(s.history_title)
-                .id("history-heading")
-                .font_size(12.5)
-                .weight(FontWeight::Semibold)
-                .secondary()
-                .style(LayoutStyle::default().padding(Edges::xy(4.0, 2.0)))
-                .into_element(),
-        ];
-
-        if self.engine.history().is_empty() {
-            rows.push(
-                Label::new(s.history_empty)
-                    .id("history-empty")
-                    .font_size(12.0)
-                    .secondary()
-                    .style(LayoutStyle::default().padding(Edges::xy(4.0, 4.0)))
-                    .into_element(),
-            );
-        } else {
-            for (idx, item) in self.engine.history().iter().take(7).enumerate() {
-                let localized_res = format_localized(&item.result, s.decimal_sep, s.thousands_sep);
-                let label = format!("{} = {}", item.expression, localized_res);
-                rows.push(
-                    Element::button(
-                        format!("history-item-{idx}"),
-                        label,
-                        CalcMessage::RecallHistory(idx),
-                    )
-                    .role(ButtonRole::Scientific)
-                    .font_size(12.5)
-                    .style(LayoutStyle::default().height(34.0))
-                    .into_element(),
-                );
-            }
-        }
-
-        Element::vstack(rows)
-            .id("history-sidebar")
-            .style(LayoutStyle::default().gap(6.0))
-            .into_element()
+        ])
+        .id("sidebar-header")
+        .style(LayoutStyle::default().gap(6.0).align(Align::Center))
+        .into_element()
     }
 
     fn build_display(&self, ctx: &ViewContext<'_>) -> Element<CalcMessage> {
@@ -181,6 +183,8 @@ impl CalculatorApp {
         } else {
             format_localized(self.engine.display(), s.decimal_sep, s.thousands_sep)
         };
+        let expr_text =
+            format_expression_localized(self.engine.expression(), s.decimal_sep, s.thousands_sep);
         let boxed = ctx.theme().chrome.show_display_box;
         let pad = if boxed {
             Edges::xy(10.0, 6.0)
@@ -188,11 +192,12 @@ impl CalculatorApp {
             Edges::xy(4.0, 0.0)
         };
         let content = Element::vstack(vec![
-            Label::new(self.engine.expression())
+            Label::new(expr_text)
                 .id("display-expr")
                 .font_size(15.0)
                 .align(TextAlign::Right)
                 .secondary()
+                .ellipsis()
                 .style(LayoutStyle::default().height(18.0))
                 .into_element(),
             Label::new(display_text)
@@ -213,113 +218,39 @@ impl CalculatorApp {
             .into_element()
     }
 
-    fn build_mode_menu(&self, ctx: &ViewContext<'_>) -> ContextMenu<CalcMessage> {
-        let s = strings(ctx.locale);
-        let color_lbl = match ctx.color_mode() {
-            ColorMode::Dark => s.menu_light_mode,
-            ColorMode::Light => s.menu_dark_mode,
-        };
-        ContextMenu::new(vec![
-            MenuItem::action(
-                "menu-basic",
-                s.mode_basic,
-                CalcMessage::SetMode(CalcMode::Basic),
-            )
-            .shortcut("Ctrl+1")
-            .checked(self.mode == CalcMode::Basic),
-            MenuItem::action(
-                "menu-scientific",
-                s.mode_scientific,
-                CalcMessage::SetMode(CalcMode::Scientific),
-            )
-            .shortcut("Ctrl+2")
-            .checked(self.mode == CalcMode::Scientific),
-            MenuItem::Separator,
-            MenuItem::action("menu-history", s.menu_history, CalcMessage::ToggleHistory)
-                .shortcut("Ctrl+H")
-                .checked(self.history_open),
-            MenuItem::Separator,
-            MenuItem::action(
-                "menu-theme-gg",
-                s.theme_golden_gate,
-                CalcMessage::SetTheme(ThemeId::GoldenGate),
-            )
-            .checked(ctx.theme_id() == ThemeId::GoldenGate),
-            MenuItem::action(
-                "menu-theme-m10",
-                s.theme_macos_10,
-                CalcMessage::SetTheme(ThemeId::MacOs10),
-            )
-            .checked(ctx.theme_id() == ThemeId::MacOs10),
-            MenuItem::Separator,
-            MenuItem::action(
-                "menu-color-mode",
-                color_lbl,
-                CalcMessage::SetColorMode(ctx.color_mode().toggle()),
-            ),
-        ])
-    }
-
-    fn build_context_menu(&self, ctx: &ViewContext<'_>) -> ContextMenu<CalcMessage> {
-        let s = strings(ctx.locale);
-        let color_lbl = match ctx.color_mode() {
-            ColorMode::Dark => s.menu_light_mode,
-            ColorMode::Light => s.menu_dark_mode,
-        };
-        let mut items = vec![
-            MenuItem::action("menu-copy", s.menu_copy, CalcMessage::CopyResult).shortcut("Ctrl+C"),
-            MenuItem::action("menu-paste", s.menu_paste, CalcMessage::RequestPaste)
-                .shortcut("Ctrl+V"),
-            MenuItem::Separator,
-            MenuItem::action(
-                "menu-basic",
-                s.mode_basic,
-                CalcMessage::SetMode(CalcMode::Basic),
-            )
-            .shortcut("Ctrl+1")
-            .checked(self.mode == CalcMode::Basic),
-            MenuItem::action(
-                "menu-scientific",
-                s.mode_scientific,
-                CalcMessage::SetMode(CalcMode::Scientific),
-            )
-            .shortcut("Ctrl+2")
-            .checked(self.mode == CalcMode::Scientific),
-            MenuItem::action("menu-history", s.menu_history, CalcMessage::ToggleHistory)
-                .shortcut("Ctrl+H")
-                .checked(self.history_open),
-        ];
-        if !self.engine.history().is_empty() {
-            items.push(
-                MenuItem::action(
-                    "menu-clear-history",
-                    s.menu_clear_history,
-                    CalcMessage::ClearHistory,
-                )
-                .destructive(true),
-            );
+    fn update_prog(&mut self, msg: ProgMsg) {
+        match msg {
+            ProgMsg::Digit(d) => self.prog.input_digit(d),
+            ProgMsg::AppendFF => self.prog.append_ff(),
+            ProgMsg::Append00 => self.prog.append_00(),
+            ProgMsg::Backspace => self.prog.backspace(),
+            ProgMsg::Clear => self.prog.clear_smart(),
+            ProgMsg::SetBase(b) => self.prog.set_base(b),
+            ProgMsg::CycleWord => self.prog.cycle_word_size(),
+            ProgMsg::ToggleSigned => self.prog.toggle_signed(),
+            ProgMsg::CycleChar => self.prog.cycle_char_view(),
+            ProgMsg::ToggleBinary => self.prog.toggle_binary(),
+            ProgMsg::ToggleBit(b) => self.prog.toggle_bit(b),
+            ProgMsg::BitwiseNot => self.prog.bitwise_not(),
+            ProgMsg::Negate => self.prog.negate(),
+            ProgMsg::TwosComp => self.prog.twos_comp(),
+            ProgMsg::OnesComp => self.prog.ones_comp(),
+            ProgMsg::ShiftLeft1 => self.prog.shift_left_1(),
+            ProgMsg::ShiftRight1 => self.prog.shift_right_1(),
+            ProgMsg::RotateLeft => self.prog.rotate_left(),
+            ProgMsg::RotateRight => self.prog.rotate_right(),
+            ProgMsg::ByteFlip => self.prog.byte_flip(),
+            ProgMsg::WordFlip => self.prog.word_flip(),
+            ProgMsg::OpenParen => self.prog.open_paren(),
+            ProgMsg::CloseParen => self.prog.close_paren(),
+            ProgMsg::Op(op) => self.prog.set_op(op),
+            ProgMsg::Evaluate => {
+                if let Some(entry) = self.prog.evaluate() {
+                    self.engine.push_history(entry);
+                    self.selected_history = None;
+                }
+            }
         }
-        items.extend([
-            MenuItem::Separator,
-            MenuItem::action(
-                "menu-theme-gg",
-                s.theme_golden_gate,
-                CalcMessage::SetTheme(ThemeId::GoldenGate),
-            )
-            .checked(ctx.theme_id() == ThemeId::GoldenGate),
-            MenuItem::action(
-                "menu-theme-m10",
-                s.theme_macos_10,
-                CalcMessage::SetTheme(ThemeId::MacOs10),
-            )
-            .checked(ctx.theme_id() == ThemeId::MacOs10),
-            MenuItem::action(
-                "menu-color-mode",
-                color_lbl,
-                CalcMessage::SetColorMode(ctx.color_mode().toggle()),
-            ),
-        ]);
-        ContextMenu::new(items)
     }
 }
 
@@ -348,19 +279,37 @@ impl MakoApp for CalculatorApp {
             CalcMessage::MemoryRecall => self.engine.memory_recall(),
             CalcMessage::ToggleSecond => self.engine.toggle_second(),
             CalcMessage::ToggleAngle => self.engine.toggle_angle(),
-            CalcMessage::Evaluate => self.engine.evaluate(),
+            CalcMessage::Evaluate => {
+                self.engine.evaluate();
+                self.selected_history = None;
+            }
+            CalcMessage::Prog(p) => self.update_prog(p),
             CalcMessage::SetMode(m) => self.mode = m,
-            CalcMessage::ToggleMode => self.mode = self.mode.toggle(),
             CalcMessage::ToggleHistory => self.history_open = !self.history_open,
-            CalcMessage::RecallHistory(idx) => self.engine.recall_history(idx),
-            CalcMessage::ClearHistory => self.engine.clear_history(),
-            CalcMessage::CopyResult => {
-                return vec![Command::SetClipboard(self.engine.display().to_string())];
+            CalcMessage::RecallHistory(idx) => {
+                self.selected_history = Some(idx);
+                if self.mode == CalcMode::Programmer
+                    && let Some(entry) = self.engine.history().get(idx)
+                {
+                    let res = entry.result.clone();
+                    let _ = self.prog.paste_text(&res);
+                }
+                self.engine.recall_history(idx);
             }
+            CalcMessage::ClearHistory => {
+                self.engine.clear_history();
+                self.selected_history = None;
+            }
+            CalcMessage::CopyResult => return vec![Command::SetClipboard(self.display_value())],
             CalcMessage::RequestPaste => return vec![Command::RequestPaste],
-            CalcMessage::PasteText(text) => {
-                let _ = self.engine.paste_text(&text);
-            }
+            CalcMessage::PasteText(text) => match self.mode {
+                CalcMode::Programmer => {
+                    let _ = self.prog.paste_text(&text);
+                }
+                CalcMode::Basic | CalcMode::Scientific => {
+                    let _ = self.engine.paste_text(&text);
+                }
+            },
             CalcMessage::SetTheme(id) => return vec![Command::SetTheme(id)],
             CalcMessage::SetColorMode(mode) => return vec![Command::SetColorMode(mode)],
             CalcMessage::NoOp => {}
@@ -369,35 +318,45 @@ impl MakoApp for CalculatorApp {
     }
 
     fn view(&self, ctx: &ViewContext<'_>) -> Element<Self::Message> {
-        let display_gap = if ctx.theme().chrome.show_display_box {
-            8.0
+        let content = if self.mode == CalcMode::Programmer {
+            build_programmer_view(&self.prog, ctx)
         } else {
-            match self.mode {
-                CalcMode::Basic => 4.0,
-                CalcMode::Scientific => 18.0,
-            }
+            let display_gap = if ctx.theme().chrome.show_display_box {
+                8.0
+            } else if self.mode == CalcMode::Scientific {
+                18.0
+            } else {
+                4.0
+            };
+            let keypad = build_keypad(self.mode, &self.engine, ctx);
+            Element::vstack(vec![self.build_display(ctx), keypad])
+                .id("calc-main")
+                .style(LayoutStyle::default().gap(display_gap))
+                .into_element()
         };
-        let keypad = build_keypad(self.mode, &self.engine, ctx);
-        let content = Element::vstack(vec![self.build_display(ctx), keypad])
-            .id("calc-main")
-            .style(LayoutStyle::default().gap(display_gap))
-            .into_element();
 
         let mut scaffold = WindowScaffold::new(self.title(ctx.locale), content)
             .header_left(self.build_header_left(ctx))
             .header_right(self.build_header_right(ctx))
             .sidebar_header(self.build_sidebar_header(ctx))
-            .context_menu(self.build_context_menu(ctx));
+            .context_menu(build_context_menu(
+                self.mode,
+                self.history_open,
+                !self.engine.history().is_empty(),
+                ctx,
+            ));
 
         if self.history_open {
-            scaffold = scaffold.sidebar(SIDEBAR_W, self.build_history_sidebar(ctx));
+            scaffold = scaffold.sidebar(
+                SIDEBAR_W,
+                build_history_sidebar(self.engine.history(), self.selected_history, ctx),
+            );
         }
 
         Element::WindowScaffold(scaffold)
     }
 
     fn on_key(&self, event: KeyEvent) -> Option<Self::Message> {
-        // Ignore Ctrl+Alt (AltGr on Windows pt-BR ABNT2 keyboards) so printable symbols pass through.
         if (event.modifiers.ctrl && !event.modifiers.alt) || event.modifiers.meta {
             if let Key::Character(ref ch) = event.key {
                 match ch.to_ascii_lowercase().as_str() {
@@ -405,11 +364,38 @@ impl MakoApp for CalculatorApp {
                     "v" => return Some(CalcMessage::RequestPaste),
                     "1" => return Some(CalcMessage::SetMode(CalcMode::Basic)),
                     "2" => return Some(CalcMessage::SetMode(CalcMode::Scientific)),
+                    "3" => return Some(CalcMessage::SetMode(CalcMode::Programmer)),
                     "h" => return Some(CalcMessage::ToggleHistory),
                     _ => {}
                 }
             }
             return None;
+        }
+        if self.mode == CalcMode::Programmer {
+            return match event.key {
+                Key::Enter => Some(CalcMessage::Prog(ProgMsg::Evaluate)),
+                Key::Escape => Some(CalcMessage::Prog(ProgMsg::Clear)),
+                Key::Backspace => Some(CalcMessage::Prog(ProgMsg::Backspace)),
+                Key::Character(ref ch) if ch.len() == 1 => match ch.chars().next()? {
+                    c @ '0'..='9' => Some(CalcMessage::Prog(ProgMsg::Digit((c as u8) - b'0'))),
+                    c @ 'a'..='f' => Some(CalcMessage::Prog(ProgMsg::Digit(10 + (c as u8) - b'a'))),
+                    c @ 'A'..='F' => Some(CalcMessage::Prog(ProgMsg::Digit(10 + (c as u8) - b'A'))),
+                    '+' => Some(CalcMessage::Prog(ProgMsg::Op(ProgOp::Add))),
+                    '-' => Some(CalcMessage::Prog(ProgMsg::Op(ProgOp::Sub))),
+                    '*' => Some(CalcMessage::Prog(ProgMsg::Op(ProgOp::Mul))),
+                    '/' => Some(CalcMessage::Prog(ProgMsg::Op(ProgOp::Div))),
+                    '%' => Some(CalcMessage::Prog(ProgMsg::Op(ProgOp::Mod))),
+                    '&' => Some(CalcMessage::Prog(ProgMsg::Op(ProgOp::And))),
+                    '|' => Some(CalcMessage::Prog(ProgMsg::Op(ProgOp::Or))),
+                    '^' => Some(CalcMessage::Prog(ProgMsg::Op(ProgOp::Xor))),
+                    '~' => Some(CalcMessage::Prog(ProgMsg::BitwiseNot)),
+                    '(' => Some(CalcMessage::Prog(ProgMsg::OpenParen)),
+                    ')' => Some(CalcMessage::Prog(ProgMsg::CloseParen)),
+                    '=' => Some(CalcMessage::Prog(ProgMsg::Evaluate)),
+                    _ => None,
+                },
+                _ => None,
+            };
         }
         match event.key {
             Key::Enter => Some(CalcMessage::Evaluate),

@@ -1,6 +1,6 @@
 use crate::format::format_number;
 use crate::scientific::eval_unary;
-use crate::types::{AngleUnit, BinaryOp, HistoryEntry, ScientificOp};
+use crate::types::{AngleUnit, BinaryOp, HistoryEntry, ScientificOp, now_unix_seconds};
 
 const MAX_HISTORY: usize = 64;
 
@@ -89,6 +89,13 @@ impl CalcEngine {
 
     pub fn history(&self) -> &[HistoryEntry] {
         &self.history
+    }
+
+    pub fn set_history(&mut self, entries: Vec<HistoryEntry>) {
+        self.history = entries;
+        if self.history.len() > MAX_HISTORY {
+            self.history.truncate(MAX_HISTORY);
+        }
     }
 
     /// True when pressing the Clear key clears only the current entry (`C`) instead of all (`AC`).
@@ -328,6 +335,13 @@ impl CalcEngine {
         }
     }
 
+    pub fn push_history(&mut self, entry: HistoryEntry) {
+        self.history.insert(0, entry);
+        if self.history.len() > MAX_HISTORY {
+            self.history.truncate(MAX_HISTORY);
+        }
+    }
+
     pub fn clear_history(&mut self) {
         self.history.clear();
     }
@@ -410,6 +424,7 @@ impl CalcEngine {
                 HistoryEntry {
                     expression: expr,
                     result: formatted,
+                    timestamp_unix_s: now_unix_seconds(),
                 },
             );
             if self.history.len() > MAX_HISTORY {
