@@ -1,0 +1,11 @@
+# Copy this file to `.cargo/config.toml` to develop `mako-calculator`
+# alongside a local `mako-sdk` checkout at `../mako-sdk`.
+# `.cargo/config.toml` is ignored by Git.
+
+[patch."https://github.com/trymakos/mako-sdk.git"]
+mako-core = { path = "../mako-sdk/crates/mako-core" }
+mako-theme = { path = "../mako-sdk/crates/mako-theme" }
+mako-ui = { path = "../mako-sdk/crates/mako-ui" }
+mako-render-cpu = { path = "../mako-sdk/crates/mako-render-cpu" }
+mako-platform = { path = "../mako-sdk/crates/mako-platform" }
+mako-test = { path = "../mako-sdk/crates/mako-test" }
