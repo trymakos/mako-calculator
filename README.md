@@ -14,7 +14,7 @@ License: **GNU General Public License v3.0** (`GPL-3.0-only`). See [LICENSE](LIC
 
 ## Acceptance Evidence
 
-Measured Phase 0 results and reproduction commands are recorded in [docs/acceptance.md](docs/acceptance.md): on Windows 11 the idle WorkingSet was **0.20–0.30 MiB** (peak 14.20 MiB) and on Linux (CI, untrimmed) RSS was **10.51–10.56 MiB**, both with **0.000%** measured idle CPU. 28 calculator tests plus 10 visual baselines pass.
+Measured Phase 0 results and reproduction commands are recorded in [docs/acceptance.md](docs/acceptance.md): with SDK **v0.2.0** pinned, the Windows 11 idle WorkingSet was **0.21 MiB** (peak 14.25 MiB) and the Linux CI (untrimmed) RSS was **10.67 MiB**, both with **0.000%** measured idle CPU. 33 calculator tests and 46 SDK tests pass, plus 10 visual baselines. B2 adds the injected session clock, the 2 MiB LRU glyph cache, the `no_loose_text` catalog gate and hardened dependency/tag rules.
 
 ## Planned Layout
 

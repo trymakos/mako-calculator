@@ -13,8 +13,8 @@ Objective acceptance criteria to validate **Phase 0** (`mako-sdk` + `mako-calcul
 
 ## Acceptance Criteria (Tests & Performance)
 
-- [x] **Idle RAM (Windows):** Working Set **0.20–0.30 MiB** after the idle policy (peak 14.20 MiB; private 3.30–3.38 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
-- [x] **Idle RAM (Linux):** RSS **10.51–10.56 MiB** after a 3.5 s settle in CI (Ubuntu/Xvfb, untrimmed; peak 10.56 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
+- [x] **Idle RAM (Windows):** Working Set **0.21 MiB** after the idle policy (peak 14.25 MiB; private 3.34–3.37 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
+- [x] **Idle RAM (Linux):** RSS **10.67 MiB** after a 3.5 s settle in CI (Ubuntu/Xvfb, untrimmed; peak 10.67 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
 - [x] **Idle CPU (Windows):** **0.0000 s over 10 s** (0.000% of one core and of 16 logical processors) at rest — see [acceptance.md](acceptance.md).
 - [x] **Idle CPU (Linux):** **0.0000 s over 10 s** (0.000% of one core and of 4 logical processors) in the same CI run.
 - [x] **Headless Coverage (`mako-test`):**
@@ -25,3 +25,10 @@ Objective acceptance criteria to validate **Phase 0** (`mako-sdk` + `mako-calcul
   - [x] Physical keyboard flows (digits, operators, Enter, Escape, Backspace, Ctrl+C/Ctrl+V) pass 100%.
 
 Exact test names and evidence: [acceptance.md](acceptance.md). Windows 10 runtime measurement is still pending; the Linux run has the untrimmed-idle and SIGTERM-termination caveats recorded there.
+
+## Contract Gates (B2)
+
+- [x] **Clock injection:** `MakoApp::update` and `ViewContext` receive `now_unix_s`; `calc-core` reads no wall clock, history is stamped from the injected clock, and one day later the same entry renders under *Yesterday*.
+- [x] **Text ownership:** every visible label comes from the local `en-US`/`pt-BR` catalog; `crates/calc-app/tests/no_loose_text.rs` fails on loose words and allows only documented IDs, shortcuts, notation and technical formats.
+- [x] **Glyph cache:** the renderer keeps a 2 MiB bitmap budget with LRU eviction and resets it on idle release (SDK unit tests).
+- [x] **Architecture rules:** dependency scanning covers renamed, workspace and target-specific forms, including `arboard`; SDK dependencies are tag-pinned; no manifest contains a `../mako-sdk` path.
