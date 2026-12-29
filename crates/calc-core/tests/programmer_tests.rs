@@ -44,7 +44,10 @@ fn programmer_bitwise_shifts_flips_and_ascii_preview_work() {
     p.set_op(ProgOp::Or);
     p.input_digit(0x2);
     p.input_digit(0x0);
-    let hist = p.evaluate().expect("should emit history entry");
+    let hist = p
+        .evaluate(1_750_000_000)
+        .expect("should emit history entry");
+    assert_eq!(hist.timestamp_unix_s, 1_750_000_000);
     assert_eq!(p.format_in_base(ProgBase::Hex, ','), "61");
     assert_eq!(hist.result, "61");
 

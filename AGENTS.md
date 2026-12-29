@@ -6,10 +6,11 @@ Concise, non-negotiable engineering rules for humans and AI agents working on `m
 
 1. **Max 500 lines per `.rs` file.** Split into focused modules before hitting the limit.
 2. **`#![forbid(unsafe_code)]` in 100% of crates.** This app contains zero `unsafe` code.
-3. **No direct OS or raw rendering dependencies:** Never add `windows`, `winapi`, `wayland-client`, `wgpu`, `tiny-skia`, `softbuffer`, or `winit` directly to this repo. All UI, layout, windowing, and menus go strictly through `mako-sdk`.
+3. **No direct OS or raw rendering dependencies:** Never add `windows`, `winapi`, `arboard`, `wayland-client`, `wgpu`, `tiny-skia`, `softbuffer`, or `winit` directly to this repo. All UI, layout, windowing, clipboard, and menus go strictly through `mako-sdk`.
 4. **One menu (`mako-ui::ContextMenu`):** Never improvise custom context menus, ad-hoc buttons outside the SDK, or manual hit-testing. If a primitive is missing, stop and propose adding it to `mako-sdk`.
-5. **No hardcoded user-facing text:** Every visible string comes from this repository's local i18n catalog.
+5. **No hardcoded user-facing text:** Every visible string comes from this repository's local i18n catalog, enforced by `crates/calc-app/tests/no_loose_text.rs`. Only IDs, keyboard bindings, shortcuts, single-character symbols, math notation and the documented technical formats are exempt.
 6. **RAM & idle budget:** < 20 MB at rest and 0% CPU at idle.
+7. **Injected time:** `MakoApp::update` receives `now_unix_s`; `view` reads `ctx.now_unix_s`. Never call the system clock in `calc-core` or `calc-app`; tests inject time via `TestHarness::set_now_unix_s`.
 
 ## Workflow Protocol (Anti-Drift & Anti-Hack)
 

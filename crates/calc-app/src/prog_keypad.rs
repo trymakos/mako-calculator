@@ -66,7 +66,7 @@ pub(crate) fn build_prog_keypad(
         vec![
             key_txt(
                 "prog-and",
-                "AND",
+                s.prog_and,
                 ButtonRole::Scientific,
                 ProgMsg::Op(ProgOp::And),
                 pending == Some(ProgOp::And),
@@ -74,7 +74,7 @@ pub(crate) fn build_prog_keypad(
             ),
             key_txt(
                 "prog-or",
-                "OR",
+                s.prog_or,
                 ButtonRole::Scientific,
                 ProgMsg::Op(ProgOp::Or),
                 pending == Some(ProgOp::Or),
@@ -82,7 +82,7 @@ pub(crate) fn build_prog_keypad(
             ),
             key_txt(
                 "prog-nor",
-                "NOR",
+                s.prog_nor,
                 ButtonRole::Scientific,
                 ProgMsg::Op(ProgOp::Nor),
                 pending == Some(ProgOp::Nor),
@@ -90,7 +90,7 @@ pub(crate) fn build_prog_keypad(
             ),
             key_txt(
                 "prog-xor",
-                "XOR",
+                s.prog_xor,
                 ButtonRole::Scientific,
                 ProgMsg::Op(ProgOp::Xor),
                 pending == Some(ProgOp::Xor),
@@ -98,7 +98,7 @@ pub(crate) fn build_prog_keypad(
             ),
             key_txt(
                 "prog-rol",
-                "RoL",
+                s.prog_rol,
                 ButtonRole::Scientific,
                 ProgMsg::RotateLeft,
                 false,
@@ -106,7 +106,7 @@ pub(crate) fn build_prog_keypad(
             ),
             key_txt(
                 "prog-ror",
-                "RoR",
+                s.prog_ror,
                 ButtonRole::Scientific,
                 ProgMsg::RotateRight,
                 false,
@@ -114,7 +114,7 @@ pub(crate) fn build_prog_keypad(
             ),
             key_txt(
                 "prog-2s",
-                "2's",
+                s.prog_twos,
                 ButtonRole::Scientific,
                 ProgMsg::TwosComp,
                 false,
@@ -122,7 +122,7 @@ pub(crate) fn build_prog_keypad(
             ),
             key_txt(
                 "prog-1s",
-                "1's",
+                s.prog_ones,
                 ButtonRole::Scientific,
                 ProgMsg::OnesComp,
                 false,
@@ -146,7 +146,7 @@ pub(crate) fn build_prog_keypad(
             ),
             key_txt(
                 "prog-ff",
-                "FF",
+                s.prog_ff,
                 ButtonRole::Scientific,
                 ProgMsg::AppendFF,
                 false,
@@ -154,7 +154,7 @@ pub(crate) fn build_prog_keypad(
             ),
             key_txt(
                 "prog-00",
-                "00",
+                s.prog_00,
                 ButtonRole::Scientific,
                 ProgMsg::Append00,
                 false,
@@ -291,7 +291,7 @@ pub(crate) fn build_prog_keypad(
             ),
             key_txt(
                 "prog-mod",
-                "Mod",
+                s.prog_mod,
                 ButtonRole::Primary,
                 ProgMsg::Op(ProgOp::Mod),
                 pending == Some(ProgOp::Mod),

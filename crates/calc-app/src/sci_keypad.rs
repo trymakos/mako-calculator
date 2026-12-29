@@ -23,16 +23,16 @@ pub(crate) fn build_sci_left_grid(
     let specs: Vec<(&str, &str, CalcMessage, bool)> = vec![
         ("sci-lparen", "(", CalcMessage::OpenParen, false),
         ("sci-rparen", ")", CalcMessage::CloseParen, false),
-        ("sci-mc", "mc", CalcMessage::MemoryClear, false),
-        ("sci-mplus", "m+", CalcMessage::MemoryAdd, false),
-        ("sci-mminus", "m-", CalcMessage::MemorySub, false),
+        ("sci-mc", s.key_mc, CalcMessage::MemoryClear, false),
+        ("sci-mplus", s.key_m_plus, CalcMessage::MemoryAdd, false),
+        ("sci-mminus", s.key_m_minus, CalcMessage::MemorySub, false),
         (
             "sci-mr",
-            "mr",
+            s.key_mr,
             CalcMessage::MemoryRecall,
             engine.has_memory(),
         ),
-        ("sci-2nd", "2nd", CalcMessage::ToggleSecond, second),
+        ("sci-2nd", s.key_second, CalcMessage::ToggleSecond, second),
         (
             "sci-sq",
             "x²",

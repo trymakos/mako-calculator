@@ -1,6 +1,5 @@
 use calc_core::{
     HistoryBucket, HistoryEntry, bucket_for, format_expression_localized, format_localized,
-    now_unix_seconds,
 };
 use mako_core::Edges;
 use mako_theme::ButtonRole;
@@ -32,7 +31,7 @@ pub(crate) fn build_history_sidebar(
         .into_element();
     }
 
-    let now = now_unix_seconds();
+    let now = ctx.now_unix_s;
     let mut rows = Vec::with_capacity(entries.len() + 6);
     let mut prev_bucket: Option<HistoryBucket> = None;
 

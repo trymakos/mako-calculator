@@ -1,5 +1,3 @@
-use std::time::{SystemTime, UNIX_EPOCH};
-
 /// Calculator layout/feature mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CalcMode {
@@ -112,13 +110,6 @@ pub struct HistoryEntry {
     pub expression: String,
     pub result: String,
     pub timestamp_unix_s: i64,
-}
-
-/// Current UTC Unix timestamp in seconds.
-pub fn now_unix_seconds() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64)
 }
 
 /// Classifies `entry_ts` relative to `now_ts` into macOS Calculator history sections.

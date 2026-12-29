@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use calc_app::CalculatorApp;
-use calc_core::{HistoryBucket, HistoryEntry, bucket_for, now_unix_seconds};
+use calc_core::{HistoryBucket, HistoryEntry, bucket_for};
 use mako_core::{Color, ColorMode, Locale, MotionPreference, ThemeId};
-use mako_test::TestHarness;
+use mako_test::{TEST_NOW_UNIX_S, TestHarness};
 use mako_ui::{Key, Modifiers, TrafficButton};
 
 fn snapshot_dir() -> PathBuf {
@@ -19,7 +19,7 @@ fn baseline_dir() -> PathBuf {
 }
 
 fn realistic_history() -> Vec<HistoryEntry> {
-    realistic_history_at(now_unix_seconds())
+    realistic_history_at(TEST_NOW_UNIX_S)
 }
 
 fn realistic_history_at(now: i64) -> Vec<HistoryEntry> {
@@ -68,6 +68,7 @@ fn open_history_harness(mode: ColorMode) -> TestHarness<CalculatorApp> {
     let mut app = CalculatorApp::new();
     app.load_history(realistic_history());
     let mut h = TestHarness::new(app);
+    h.set_now_unix_s(TEST_NOW_UNIX_S);
     h.set_locale(Locale::PtBr);
     h.set_color_mode(mode);
     h.click("btn-history");

@@ -218,7 +218,7 @@ impl CalculatorApp {
             .into_element()
     }
 
-    fn update_prog(&mut self, msg: ProgMsg) {
+    fn update_prog(&mut self, msg: ProgMsg, now_unix_s: i64) {
         match msg {
             ProgMsg::Digit(d) => self.prog.input_digit(d),
             ProgMsg::AppendFF => self.prog.append_ff(),
@@ -245,7 +245,7 @@ impl CalculatorApp {
             ProgMsg::CloseParen => self.prog.close_paren(),
             ProgMsg::Op(op) => self.prog.set_op(op),
             ProgMsg::Evaluate => {
-                if let Some(entry) = self.prog.evaluate() {
+                if let Some(entry) = self.prog.evaluate(now_unix_s) {
                     self.engine.push_history(entry);
                     self.selected_history = None;
                 }
@@ -261,7 +261,7 @@ impl MakoApp for CalculatorApp {
         strings(locale).app_title.to_string()
     }
 
-    fn update(&mut self, message: Self::Message) -> Vec<Command> {
+    fn update(&mut self, message: Self::Message, now_unix_s: i64) -> Vec<Command> {
         match message {
             CalcMessage::Digit(d) => self.engine.input_digit(d),
             CalcMessage::Decimal => self.engine.input_decimal(),
@@ -280,10 +280,10 @@ impl MakoApp for CalculatorApp {
             CalcMessage::ToggleSecond => self.engine.toggle_second(),
             CalcMessage::ToggleAngle => self.engine.toggle_angle(),
             CalcMessage::Evaluate => {
-                self.engine.evaluate();
+                self.engine.evaluate(now_unix_s);
                 self.selected_history = None;
             }
-            CalcMessage::Prog(p) => self.update_prog(p),
+            CalcMessage::Prog(p) => self.update_prog(p, now_unix_s),
             CalcMessage::SetMode(m) => self.mode = m,
             CalcMessage::ToggleHistory => self.history_open = !self.history_open,
             CalcMessage::RecallHistory(idx) => {

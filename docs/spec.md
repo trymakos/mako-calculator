@@ -9,7 +9,7 @@ Objective acceptance criteria to validate **Phase 0** (`mako-sdk` + `mako-calcul
 3. **Left History Sidebar:** Opening/closing the history drawer smoothly **extends and shrinks the window** without overlapping the keypad.
 4. **Canonical Context Menu:** Right-clicking the display or window area opens exclusively `mako_ui::ContextMenu` (Copy, Paste, Switch Mode, Toggle History, Demo Theme Switch).
 5. **Live Theme Switching:** Instant switching between **Golden Gate (Liquid Glass)** and **macOS 10 (Aqua)** (Light/Dark), validating token, material, button-shape, and chrome-geometry adaptation.
-6. **Local i18n:** Initial `en-US` and `pt-BR` catalogs with zero hardcoded strings in source files.
+6. **Local i18n:** Initial `en-US` and `pt-BR` catalogs with zero hardcoded strings in source files, enforced by `crates/calc-app/tests/no_loose_text.rs`.
 
 ## Acceptance Criteria (Tests & Performance)
 

@@ -1,6 +1,6 @@
 use crate::format::format_number;
 use crate::scientific::eval_unary;
-use crate::types::{AngleUnit, BinaryOp, HistoryEntry, ScientificOp, now_unix_seconds};
+use crate::types::{AngleUnit, BinaryOp, HistoryEntry, ScientificOp};
 
 const MAX_HISTORY: usize = 64;
 
@@ -163,7 +163,7 @@ impl CalcEngine {
             return;
         };
         if self.pending_op.is_some() {
-            self.evaluate_pending(false);
+            self.evaluate_pending(false, 0);
             if self.error {
                 return;
             }
@@ -266,7 +266,7 @@ impl CalcEngine {
             self.clear_all();
         }
         if !self.fresh_entry && self.pending_op.is_some() {
-            self.evaluate_pending(false);
+            self.evaluate_pending(false, 0);
             if self.error {
                 return;
             }
@@ -278,7 +278,7 @@ impl CalcEngine {
         self.fresh_entry = true;
     }
 
-    pub fn evaluate(&mut self) {
+    pub fn evaluate(&mut self, now_unix_s: i64) {
         if self.error {
             return;
         }
@@ -288,7 +288,7 @@ impl CalcEngine {
                 return;
             }
         }
-        self.evaluate_pending(true);
+        self.evaluate_pending(true, now_unix_s);
     }
 
     pub fn apply_scientific(&mut self, op: ScientificOp) {
@@ -368,7 +368,7 @@ impl CalcEngine {
         self.fresh_entry = true;
     }
 
-    fn evaluate_pending(&mut self, record_history: bool) {
+    fn evaluate_pending(&mut self, record_history: bool, now_unix_s: i64) {
         let (Some(acc), Some(op)) = (self.accumulator, self.pending_op) else {
             return;
         };
@@ -424,7 +424,7 @@ impl CalcEngine {
                 HistoryEntry {
                     expression: expr,
                     result: formatted,
-                    timestamp_unix_s: now_unix_seconds(),
+                    timestamp_unix_s: now_unix_s,
                 },
             );
             if self.history.len() > MAX_HISTORY {

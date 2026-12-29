@@ -1,7 +1,7 @@
 use crate::prog_types::{
     CharPreview, CharView, ProgBase, ProgOp, WordSize, decode_char_preview, group_chars,
 };
-use crate::types::{HistoryEntry, now_unix_seconds};
+use crate::types::HistoryEntry;
 
 /// Bit-accurate integer & bitwise state machine for Programmer mode.
 #[derive(Debug, Clone)]
@@ -280,7 +280,7 @@ impl ProgrammerState {
             return;
         };
         if self.pending_op.is_some() {
-            let _ = self.eval_pending(false);
+            let _ = self.eval_pending(false, 0);
         }
         self.accumulator = acc;
         self.pending_op = op;
@@ -292,7 +292,7 @@ impl ProgrammerState {
             self.clear_all();
         }
         if !self.fresh_entry && self.pending_op.is_some() {
-            let _ = self.eval_pending(false);
+            let _ = self.eval_pending(false, 0);
             if self.error {
                 return;
             }
@@ -304,7 +304,7 @@ impl ProgrammerState {
         self.fresh_entry = true;
     }
 
-    pub fn evaluate(&mut self) -> Option<HistoryEntry> {
+    pub fn evaluate(&mut self, now_unix_s: i64) -> Option<HistoryEntry> {
         if self.error {
             return None;
         }
@@ -314,7 +314,7 @@ impl ProgrammerState {
                 return None;
             }
         }
-        self.eval_pending(true)
+        self.eval_pending(true, now_unix_s)
     }
 
     pub fn paste_text(&mut self, raw: &str) -> bool {
@@ -370,7 +370,7 @@ impl ProgrammerState {
         ((v << shift) as i64) >> shift
     }
 
-    fn eval_pending(&mut self, record: bool) -> Option<HistoryEntry> {
+    fn eval_pending(&mut self, record: bool, now_unix_s: i64) -> Option<HistoryEntry> {
         let (Some(lhs), Some(op)) = (self.accumulator, self.pending_op) else {
             return None;
         };
@@ -444,10 +444,10 @@ impl ProgrammerState {
         let expr = format!("{lhs_str} {} {rhs_str}", op.symbol());
         let res_str = self.format_in_base(base, ',');
         self.expression = format!("{expr} =");
-        record.then(|| HistoryEntry {
+        record.then_some(HistoryEntry {
             expression: expr,
             result: res_str,
-            timestamp_unix_s: now_unix_seconds(),
+            timestamp_unix_s: now_unix_s,
         })
     }
 

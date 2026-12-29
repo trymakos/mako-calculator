@@ -112,10 +112,10 @@ fn build_base_cards(prog: &ProgrammerState, ctx: &ViewContext<'_>) -> Element<Ca
     let s = strings(ctx.locale);
     let card_w = (PROG_INNER_W - 8.0) * 0.5;
     let cards = [
-        (ProgBase::Hex, "prog-base-hex", "HEX"),
-        (ProgBase::Dec, "prog-base-dec", "DEC"),
-        (ProgBase::Oct, "prog-base-oct", "OCT"),
-        (ProgBase::Bin, "prog-base-bin", "BIN"),
+        (ProgBase::Hex, "prog-base-hex", s.prog_base_hex),
+        (ProgBase::Dec, "prog-base-dec", s.prog_base_dec),
+        (ProgBase::Oct, "prog-base-oct", s.prog_base_oct),
+        (ProgBase::Bin, "prog-base-bin", s.prog_base_bin),
     ]
     .into_iter()
     .map(|(base, id, tag)| {
@@ -138,7 +138,9 @@ fn build_base_cards(prog: &ProgrammerState, ctx: &ViewContext<'_>) -> Element<Ca
 
 fn build_toggle_strip(prog: &ProgrammerState, ctx: &ViewContext<'_>) -> Element<CalcMessage> {
     let s = strings(ctx.locale);
-    let word_lbl = format!("{}-bit", prog.word_size.bits());
+    let word_lbl = s
+        .prog_word_bits
+        .replace("{}", &prog.word_size.bits().to_string());
     let signed_lbl = if prog.signed {
         s.prog_signed
     } else {
@@ -170,7 +172,14 @@ fn build_toggle_strip(prog: &ProgrammerState, ctx: &ViewContext<'_>) -> Element<
     };
 
     Element::hstack(vec![
-        strip_btn("prog-not", "NOT", 48.0, false, false, ProgMsg::BitwiseNot),
+        strip_btn(
+            "prog-not",
+            s.prog_not,
+            48.0,
+            false,
+            false,
+            ProgMsg::BitwiseNot,
+        ),
         strip_btn(
             "prog-neg",
             "+/−",

@@ -701,21 +701,21 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "mako-core"
-version = "0.1.0"
-source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.1.0#41bc0f584f02ffc53763a9a742454e22546545fa"
+version = "0.2.0"
+source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.2.0#382a2abc084eba2b75c5cf9974eed9e4912d90ec"
 
 [[package]]
 name = "mako-glass"
-version = "0.1.0"
-source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.1.0#41bc0f584f02ffc53763a9a742454e22546545fa"
+version = "0.2.0"
+source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.2.0#382a2abc084eba2b75c5cf9974eed9e4912d90ec"
 dependencies = [
  "mako-core",
 ]
 
 [[package]]
 name = "mako-platform"
-version = "0.1.0"
-source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.1.0#41bc0f584f02ffc53763a9a742454e22546545fa"
+version = "0.2.0"
+source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.2.0#382a2abc084eba2b75c5cf9974eed9e4912d90ec"
 dependencies = [
  "arboard",
  "mako-core",
@@ -729,8 +729,8 @@ dependencies = [
 
 [[package]]
 name = "mako-render-cpu"
-version = "0.1.0"
-source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.1.0#41bc0f584f02ffc53763a9a742454e22546545fa"
+version = "0.2.0"
+source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.2.0#382a2abc084eba2b75c5cf9974eed9e4912d90ec"
 dependencies = [
  "fontdue",
  "mako-core",
@@ -740,8 +740,8 @@ dependencies = [
 
 [[package]]
 name = "mako-test"
-version = "0.1.0"
-source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.1.0#41bc0f584f02ffc53763a9a742454e22546545fa"
+version = "0.2.0"
+source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.2.0#382a2abc084eba2b75c5cf9974eed9e4912d90ec"
 dependencies = [
  "flate2",
  "mako-core",
@@ -752,8 +752,8 @@ dependencies = [
 
 [[package]]
 name = "mako-theme"
-version = "0.1.0"
-source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.1.0#41bc0f584f02ffc53763a9a742454e22546545fa"
+version = "0.2.0"
+source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.2.0#382a2abc084eba2b75c5cf9974eed9e4912d90ec"
 dependencies = [
  "mako-core",
  "mako-glass",
@@ -761,8 +761,8 @@ dependencies = [
 
 [[package]]
 name = "mako-ui"
-version = "0.1.0"
-source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.1.0#41bc0f584f02ffc53763a9a742454e22546545fa"
+version = "0.2.0"
+source = "git+https://github.com/trymakos/mako-sdk.git?tag=v0.2.0#382a2abc084eba2b75c5cf9974eed9e4912d90ec"
 dependencies = [
  "mako-core",
  "mako-glass",

@@ -2,7 +2,7 @@ use calc_app::CalculatorApp;
 use calc_core::CalcMode;
 use mako_core::{ColorMode, ThemeId};
 use mako_test::TestHarness;
-use mako_ui::{Key, Modifiers};
+use mako_ui::{Key, Modifiers, PaintCmd};
 
 fn ctrl() -> Modifiers {
     Modifiers {
@@ -191,4 +191,44 @@ fn theme_switch_roundtrip_via_canonical_menu_restores_geometry() {
     assert!(!h.theme().chrome.separate_titlebar);
     assert_eq!(h.window_size(), golden_gate_size);
     h.assert_no_clipped_buttons();
+}
+
+#[test]
+fn clock_injection_controls_history_timestamps_and_buckets() {
+    let mut h = TestHarness::new(CalculatorApp::new());
+    h.set_now_unix_s(86_430);
+
+    tap(&mut h, "1");
+    tap(&mut h, "+");
+    tap(&mut h, "2");
+    key(&mut h, Key::Enter);
+    h.click("btn-history");
+
+    let today = h.render();
+    assert!(
+        today
+            .paint_list
+            .commands
+            .iter()
+            .any(|c| matches!(c, PaintCmd::Text { text, .. } if text == "Today")),
+        "entry stamped from the injected clock must render under Today"
+    );
+
+    h.set_now_unix_s(86_430 + 86_400);
+    let next_day = h.render();
+    assert!(
+        !next_day
+            .paint_list
+            .commands
+            .iter()
+            .any(|c| matches!(c, PaintCmd::Text { text, .. } if text == "Today"))
+    );
+    assert!(
+        next_day
+            .paint_list
+            .commands
+            .iter()
+            .any(|c| matches!(c, PaintCmd::Text { text, .. } if text == "Yesterday")),
+        "the same entry must move to Yesterday one day later"
+    );
 }

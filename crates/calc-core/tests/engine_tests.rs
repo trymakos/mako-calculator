@@ -10,7 +10,7 @@ fn floating_point_addition_and_locale_grouping_work() {
     calc.input_digit('0');
     calc.input_decimal();
     calc.input_digit('2');
-    calc.evaluate();
+    calc.evaluate(1_750_000_000);
     assert_eq!(calc.display(), "0.3");
     assert_eq!(format_localized("1234567.5", ',', '.'), "1.234.567,5");
     assert_eq!(format_localized("1234567.5", '.', ','), "1,234,567.5");
@@ -29,7 +29,7 @@ fn clear_smart_clears_entry_first_then_all_clear() {
     assert_eq!(calc.display(), "0");
     assert!(!calc.has_clearable_entry());
     calc.input_digit('3');
-    calc.evaluate();
+    calc.evaluate(1_750_000_000);
     assert_eq!(calc.display(), "8");
 }
 
@@ -43,7 +43,7 @@ fn parentheses_memory_and_factorial_work() {
     calc.close_paren();
     calc.set_binary_op(BinaryOp::Mul);
     calc.input_digit('4');
-    calc.evaluate();
+    calc.evaluate(1_750_000_000);
     assert_eq!(calc.display(), "20");
 
     calc.memory_add();
@@ -66,7 +66,7 @@ fn scientific_extremes_and_division_by_zero_are_safe() {
     calc.input_digit('9');
     calc.set_binary_op(BinaryOp::Div);
     calc.input_digit('0');
-    calc.evaluate();
+    calc.evaluate(1_750_000_000);
     assert!(calc.is_error());
 
     calc.clear_all();

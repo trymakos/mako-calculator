@@ -15,5 +15,4 @@ pub use prog_types::{CharPreview, CharView, ProgBase, ProgOp, WordSize};
 pub use programmer::ProgrammerState;
 pub use types::{
     AngleUnit, BinaryOp, CalcMode, HistoryBucket, HistoryEntry, ScientificOp, bucket_for,
-    now_unix_seconds,
 };
