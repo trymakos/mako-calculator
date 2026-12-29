@@ -1,6 +1,6 @@
 use calc_app::CalculatorApp;
 use calc_core::CalcMode;
-use mako_core::{ColorMode, ThemeId};
+use mako_core::{ColorMode, Locale, ThemeId};
 use mako_test::TestHarness;
 use mako_ui::{Key, Modifiers, PaintCmd};
 
@@ -230,5 +230,71 @@ fn clock_injection_controls_history_timestamps_and_buckets() {
             .iter()
             .any(|c| matches!(c, PaintCmd::Text { text, .. } if text == "Yesterday")),
         "the same entry must move to Yesterday one day later"
+    );
+}
+
+#[test]
+fn pt_br_error_is_localized_and_never_copies_english() {
+    let mut h = TestHarness::new(CalculatorApp::new());
+    h.set_locale(Locale::PtBr);
+    tap(&mut h, "9");
+    tap(&mut h, "/");
+    tap(&mut h, "0");
+    key(&mut h, Key::Enter);
+
+    let frame = h.render();
+    assert!(
+        frame
+            .paint_list
+            .commands
+            .iter()
+            .any(|c| matches!(c, PaintCmd::Text { text, .. } if text == "Erro")),
+        "the error state must display the pt-BR catalog label"
+    );
+    assert_ne!(h.app().display_value(), "Error");
+
+    h.press_key(Key::Character("c".into()), ctrl());
+    assert!(
+        h.take_commands().is_empty(),
+        "copying an error must not leak an English token to the clipboard"
+    );
+}
+
+#[test]
+fn pt_br_control_badge_uses_the_catalog_label() {
+    let mut h = TestHarness::new(CalculatorApp::new());
+    h.set_locale(Locale::PtBr);
+    h.press_key(Key::Character("3".into()), ctrl());
+    h.click("prog-base-hex");
+    tap(&mut h, "1");
+    h.click("prog-char");
+    h.click("prog-char");
+    let frame = h.render();
+    assert!(
+        frame
+            .paint_list
+            .commands
+            .iter()
+            .any(|c| matches!(c, PaintCmd::Text { text, .. } if text.contains("CTL U+0001"))),
+        "control-character badge must use the catalog CTL label"
+    );
+}
+
+#[test]
+fn program_expression_tokens_follow_the_catalog() {
+    let mut custom = *calc_app::i18n::strings(Locale::EnUs);
+    custom.prog_and = "E";
+    custom.prog_mod = "Mód";
+    assert_eq!(
+        calc_app::i18n::localize_prog_expression("FF AND 0F", &custom),
+        "FF E 0F"
+    );
+    assert_eq!(
+        calc_app::i18n::localize_prog_expression("FF Mod 0F", &custom),
+        "FF Mód 0F"
+    );
+    assert_eq!(
+        calc_app::i18n::localize_prog_expression("10+5.555", &custom),
+        "10+5.555"
     );
 }

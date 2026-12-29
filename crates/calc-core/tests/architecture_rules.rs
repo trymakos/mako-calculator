@@ -72,17 +72,27 @@ fn strip_comment(line: &str) -> &str {
     line
 }
 
-fn is_dependency_table(header: &str) -> bool {
-    let table = header.trim().trim_start_matches('[').trim_end_matches(']');
-    table == "dependencies"
-        || table == "dev-dependencies"
-        || table == "build-dependencies"
-        || table == "workspace.dependencies"
-        || table.starts_with("dependencies.")
-        || table.starts_with("dev-dependencies.")
-        || table.starts_with("build-dependencies.")
-        || table.ends_with(".dependencies")
-        || table.contains(".dependencies.")
+fn dependency_table_info(header: &str) -> (bool, Vec<String>) {
+    let inner = header.trim().trim_start_matches('[').trim_end_matches(']');
+    let parts: Vec<&str> = inner
+        .split('.')
+        .map(|part| part.trim().trim_matches(|ch| ch == '\'' || ch == '"'))
+        .collect();
+    let in_dependency_table = parts.iter().any(|part| {
+        matches!(
+            *part,
+            "dependencies" | "dev-dependencies" | "build-dependencies"
+        )
+    });
+    let mut tokens = Vec::new();
+    if in_dependency_table {
+        for part in parts {
+            if FORBIDDEN_DEPS.contains(&part) {
+                tokens.push(part.to_string());
+            }
+        }
+    }
+    (in_dependency_table, tokens)
 }
 
 /// Tokens from dependency tables that name a forbidden crate (key, alias package, or workspace key).
@@ -95,7 +105,9 @@ fn forbidden_tokens_in_manifest(text: &str) -> Vec<String> {
             continue;
         }
         if line.starts_with('[') {
-            in_dependency_table = is_dependency_table(line);
+            let (in_deps, header_tokens) = dependency_table_info(line);
+            in_dependency_table = in_deps;
+            found.extend(header_tokens);
             continue;
         }
         if !in_dependency_table {
@@ -200,6 +212,26 @@ fn dependency_gate_catches_renamed_workspace_and_inline_forms() {
         win = { package = "winit", version = "0.30" }
     "#;
     assert!(forbidden_tokens_in_manifest(target).contains(&"winit".to_string()));
+
+    let subtables = r#"
+        [target.'cfg(windows)'.dev-dependencies]
+        winapi = "0.3"
+        [dependencies.windows-sys]
+        version = "0.61"
+        [target.'cfg(windows)'.dependencies.winapi]
+        version = "0.3"
+        [workspace.dependencies.arboard]
+        version = "3.7"
+        [target.'cfg(windows)'.build-dependencies]
+        softbuffer = "0.4"
+    "#;
+    let found = forbidden_tokens_in_manifest(subtables);
+    for dep in ["winapi", "windows-sys", "arboard", "softbuffer"] {
+        assert!(
+            found.contains(&dep.to_string()),
+            "{dep} was not caught in subtable/target forms: {found:?}"
+        );
+    }
 }
 
 #[test]
@@ -222,6 +254,7 @@ fn no_relative_sdk_path_in_cargo_toml() {
 fn sdk_dependencies_are_tag_pinned() {
     let root_toml = workspace_root().join("Cargo.toml");
     let text = fs::read_to_string(&root_toml).expect("read root Cargo.toml");
+    let mut tags = std::collections::BTreeSet::new();
     for dep in SDK_DEPS {
         let prefix = format!("{dep} = ");
         let line = text
@@ -241,5 +274,16 @@ fn sdk_dependencies_are_tag_pinned() {
             !line.contains("branch =") && !line.contains("path ="),
             "{dep} must not use a branch or path pin: {line}"
         );
+        let tag = line
+            .split("tag = \"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .expect("tag value");
+        tags.insert(tag.to_string());
     }
+    assert_eq!(
+        tags.len(),
+        1,
+        "all SDK dependencies must pin the same tag: {tags:?}"
+    );
 }

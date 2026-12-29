@@ -300,7 +300,12 @@ impl MakoApp for CalculatorApp {
                 self.engine.clear_history();
                 self.selected_history = None;
             }
-            CalcMessage::CopyResult => return vec![Command::SetClipboard(self.display_value())],
+            CalcMessage::CopyResult => {
+                if self.mode != CalcMode::Programmer && self.engine.is_error() {
+                    return Vec::new();
+                }
+                return vec![Command::SetClipboard(self.display_value())];
+            }
             CalcMessage::RequestPaste => return vec![Command::RequestPaste],
             CalcMessage::PasteText(text) => match self.mode {
                 CalcMode::Programmer => {

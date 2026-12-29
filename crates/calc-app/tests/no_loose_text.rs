@@ -1,5 +1,6 @@
 //! Everything the calculator shows must come from its local catalog, so it can be said in
-//! another language. This reads the UI sources and fails on words written outside `i18n.rs`.
+//! another language. This reads the app and core sources and fails on words written outside
+//! `i18n.rs`.
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +11,12 @@ const ID_PREFIXES: [&str; 10] = [
 
 /// Technical formats that read the same in every language.
 const TECHNICAL_FORMATS: [&str; 2] = ["{} U+{:04X}", "{} 0x{:02X}"];
+
+/// Technical literals that read the same in every language.
+const TECHNICAL_LITERALS: [&str; 2] = ["0x", "0X"];
+
+/// Canonical tokens produced by `calc-core` and localized by the app before display.
+const CORE_CANONICAL_TOKENS: [&str; 6] = ["AND", "OR", "XOR", "NOR", "Mod", "CTL"];
 
 /// Math notation whose alphabetic tokens read the same in every language.
 const NOTATION_WORDS: [&str; 13] = [
@@ -30,21 +37,24 @@ const NOTATION_WORDS: [&str; 13] = [
 
 #[test]
 fn all_user_facing_text_comes_from_the_catalog() {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut files = Vec::new();
-    rust_files(&src, &mut files);
-    files.sort();
-
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let app_src = manifest.join("src");
+    let core_src = manifest.join("..").join("calc-core").join("src");
     let mut loose = Vec::new();
-    for file in files {
-        let name = file.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if name == "i18n.rs" || name == "main.rs" {
-            continue;
-        }
-        let code = std::fs::read_to_string(&file).expect("read UI source");
-        let relative = file.strip_prefix(&src).unwrap_or(&file).display();
-        for (line, text) in loose_texts(&code) {
-            loose.push(format!("{relative}:{line}: {text:?}"));
+    for (src, in_core) in [(app_src, false), (core_src, true)] {
+        let mut files = Vec::new();
+        rust_files(&src, &mut files);
+        files.sort();
+        for file in files {
+            let name = file.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if !in_core && (name == "i18n.rs" || name == "main.rs") {
+                continue;
+            }
+            let code = std::fs::read_to_string(&file).expect("read source");
+            let relative = file.strip_prefix(&src).unwrap_or(&file).display();
+            for (line, text) in loose_texts(&code, in_core) {
+                loose.push(format!("{relative}:{line}: {text:?}"));
+            }
         }
     }
 
@@ -70,11 +80,38 @@ fn guard_flags_loose_words_and_allows_ids_shortcuts_and_notation() {
         let i = "{} U+{:04X}";
         let j = "00";
     "#;
-    let found: Vec<String> = loose_texts(code)
+    let found: Vec<String> = loose_texts(code, false)
         .into_iter()
         .map(|(_, text)| text)
         .collect();
     assert_eq!(found, ["2nd", "HEX", "Hello"]);
+}
+
+#[test]
+fn guard_allows_core_canonical_tokens_and_internal_formats_only_in_core() {
+    let core = r#"
+        const A: &str = "AND";
+        const B: &str = "CTL";
+        const F: &str = "{expr} =";
+        const H: &str = "0X";
+        const E: &str = "Error";
+        const L: &str = "Hello";
+    "#;
+    let found: Vec<String> = loose_texts(core, true)
+        .into_iter()
+        .map(|(_, text)| text)
+        .collect();
+    assert_eq!(found, ["Error", "Hello"]);
+
+    let app = r#"
+        const A: &str = "AND";
+        const B: &str = "CTL";
+    "#;
+    let app_found: Vec<String> = loose_texts(app, false)
+        .into_iter()
+        .map(|(_, text)| text)
+        .collect();
+    assert_eq!(app_found, ["AND", "CTL"]);
 }
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -88,18 +125,26 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn loose_texts(code: &str) -> Vec<(usize, String)> {
+fn loose_texts(code: &str, in_core: bool) -> Vec<(usize, String)> {
     let code = code.replace("\r\n", "\n");
     let code = code.split("#[cfg(test)]\n").next().unwrap_or_default();
     literals(code)
         .into_iter()
-        .filter(|(_, text)| !is_allowed(text))
+        .filter(|(_, text)| !is_allowed(text, in_core))
         .map(|(start, text)| (code[..start].matches('\n').count() + 1, text))
         .collect()
 }
 
-fn is_allowed(text: &str) -> bool {
+fn is_allowed(text: &str, in_core: bool) -> bool {
+    if in_core
+        && (text.contains('{') || text.contains('}') || CORE_CANONICAL_TOKENS.contains(&text))
+    {
+        return true;
+    }
     if text.chars().count() <= 1 || !text.chars().any(char::is_alphabetic) {
+        return true;
+    }
+    if TECHNICAL_LITERALS.contains(&text) {
         return true;
     }
     if ID_PREFIXES.iter().any(|prefix| text.starts_with(prefix)) {

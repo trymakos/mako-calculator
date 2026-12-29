@@ -9,7 +9,7 @@ Objective acceptance criteria to validate **Phase 0** (`mako-sdk` + `mako-calcul
 3. **Left History Sidebar:** Opening/closing the history drawer smoothly **extends and shrinks the window** without overlapping the keypad.
 4. **Canonical Context Menu:** Right-clicking the display or window area opens exclusively `mako_ui::ContextMenu` (Copy, Paste, Switch Mode, Toggle History, Demo Theme Switch).
 5. **Live Theme Switching:** Instant switching between **Golden Gate (Liquid Glass)** and **macOS 10 (Aqua)** (Light/Dark), validating token, material, button-shape, and chrome-geometry adaptation.
-6. **Local i18n:** Initial `en-US` and `pt-BR` catalogs with zero hardcoded strings in source files, enforced by `crates/calc-app/tests/no_loose_text.rs`.
+6. **Local i18n:** Initial `en-US` and `pt-BR` catalogs; visible strings are owned by `i18n.rs` (`calc-core` emits canonical operator/control tokens localized before display), enforced by `crates/calc-app/tests/no_loose_text.rs` over app and core.
 
 ## Acceptance Criteria (Tests & Performance)
 
@@ -29,6 +29,6 @@ Exact test names and evidence: [acceptance.md](acceptance.md). Windows 10 runtim
 ## Contract Gates (B2)
 
 - [x] **Clock injection:** `MakoApp::update` and `ViewContext` receive `now_unix_s`; `calc-core` reads no wall clock, history is stamped from the injected clock, and one day later the same entry renders under *Yesterday*.
-- [x] **Text ownership:** every visible label comes from the local `en-US`/`pt-BR` catalog; `crates/calc-app/tests/no_loose_text.rs` fails on loose words and allows only documented IDs, shortcuts, notation and technical formats.
+- [x] **Text ownership:** every visible label comes from the local `en-US`/`pt-BR` catalog or is a canonical core token localized before display; `crates/calc-app/tests/no_loose_text.rs` scans app and core, fails on loose words, and allows only documented IDs, shortcuts, notation and technical formats.
 - [x] **Glyph cache:** the renderer keeps a 2 MiB bitmap budget with LRU eviction and resets it on idle release (SDK unit tests).
 - [x] **Architecture rules:** dependency scanning covers renamed, workspace and target-specific forms, including `arboard`; SDK dependencies are tag-pinned; no manifest contains a `../mako-sdk` path.

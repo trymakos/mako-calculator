@@ -361,7 +361,7 @@ impl CalcEngine {
 
     fn set_error(&mut self) {
         self.error = true;
-        self.entry = "Error".to_string();
+        self.entry.clear();
         self.accumulator = None;
         self.pending_op = None;
         self.parens.clear();

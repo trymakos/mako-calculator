@@ -4,7 +4,7 @@ use mako_theme::{ButtonRole, SurfaceRole};
 use mako_ui::{Align, Element, FontWeight, Justify, Label, LayoutStyle, TextAlign, ViewContext};
 
 use crate::app::{CalcMessage, ProgMsg};
-use crate::i18n::strings;
+use crate::i18n::{localize_prog_expression, strings};
 use crate::prog_keypad::build_prog_keypad;
 
 const PROG_DISPLAY_SIZES: [f32; 5] = [34.0, 30.0, 26.0, 22.0, 18.0];
@@ -46,10 +46,15 @@ fn build_prog_display(prog: &ProgrammerState, ctx: &ViewContext<'_>) -> Element<
 
     let mut prim_row = Vec::new();
     if let Some(preview) = prog.char_preview() {
-        let badge_txt = if prog.char_view == CharView::Unicode {
-            format!("{} U+{:04X}", preview.text, preview.codepoint)
+        let preview_text: &str = if preview.is_control {
+            s.prog_control
         } else {
-            format!("{} 0x{:02X}", preview.text, preview.codepoint)
+            preview.text.as_str()
+        };
+        let badge_txt = if prog.char_view == CharView::Unicode {
+            format!("{} U+{:04X}", preview_text, preview.codepoint)
+        } else {
+            format!("{} 0x{:02X}", preview_text, preview.codepoint)
         };
         let mut lbl = Label::new(badge_txt)
             .id("prog-char-badge")
@@ -88,7 +93,7 @@ fn build_prog_display(prog: &ProgrammerState, ctx: &ViewContext<'_>) -> Element<
         Edges::xy(4.0, 0.0)
     };
     let inner = Element::vstack(vec![
-        Label::new(prog.expression())
+        Label::new(localize_prog_expression(prog.expression(), s))
             .id("display-expr")
             .font_size(12.5)
             .align(TextAlign::Right)

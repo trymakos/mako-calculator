@@ -19,7 +19,7 @@ crates/calc-app    ──► Declarative MVU UI over mako-sdk + local i18n
 ## Enforced Contracts
 
 - **Clock:** production uses the session clock (`mako_core::now_unix_seconds` inside `UiSession`); tests inject a fixed value with `TestHarness::set_now_unix_s`. Time reaches the app only through `update(..., now_unix_s)` and `ViewContext::now_unix_s`.
-- **Text:** every visible label comes from `src/i18n.rs` (`EN_US`/`PT_BR`); `crates/calc-app/tests/no_loose_text.rs` fails on loose words. Exempt: IDs, key bindings, shortcuts, single-character symbols, math notation and the documented technical badge formats.
+- **Text:** every visible label comes from `src/i18n.rs` (`EN_US`/`PT_BR`). `calc-core` emits only canonical operator/control tokens (`AND`, `OR`, `XOR`, `NOR`, `Mod`, `CTL`); the UI localizes them with `localize_prog_expression`/`prog_control` before display. `crates/calc-app/tests/no_loose_text.rs` scans both crates and fails on loose words. Exempt: IDs, key bindings, shortcuts, single-character symbols, math notation and the documented technical badge formats.
 - **Architecture:** `crates/calc-core/tests/architecture_rules.rs` enforces the 500-line cap, `#![forbid(unsafe_code)]`, the forbidden-dependency list (including `arboard`), no `../mako-sdk` path in any manifest, and SDK dependencies pinned by tag.
 
 ## Forbidden Direct Dependencies

@@ -6,7 +6,7 @@ use mako_theme::ButtonRole;
 use mako_ui::{Element, FontWeight, Label, LayoutStyle, TextAlign, ViewContext};
 
 use crate::app::CalcMessage;
-use crate::i18n::strings;
+use crate::i18n::{localize_prog_expression, strings};
 
 /// Builds Mako's exact History sidebar content: relative date section headers (`Hoje`,
 /// `Últimos 7 dias`, ...), crisp hairline dividers between groups, and borderless 2-line
@@ -64,7 +64,10 @@ pub(crate) fn build_history_sidebar(
             prev_bucket = Some(bucket);
         }
 
-        let expr = format_expression_localized(&item.expression, s.decimal_sep, s.thousands_sep);
+        let expr = localize_prog_expression(
+            &format_expression_localized(&item.expression, s.decimal_sep, s.thousands_sep),
+            s,
+        );
         let result = format_localized(&item.result, s.decimal_sep, s.thousands_sep);
         rows.push(
             Element::button(

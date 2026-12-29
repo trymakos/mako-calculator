@@ -53,6 +53,7 @@ pub struct Strings {
     pub prog_base_bin: &'static str,
     pub prog_not: &'static str,
     pub prog_word_bits: &'static str,
+    pub prog_control: &'static str,
     pub prog_signed: &'static str,
     pub prog_unsigned: &'static str,
     pub prog_ascii: &'static str,
@@ -126,6 +127,7 @@ pub const EN_US: Strings = Strings {
     prog_base_bin: "BIN",
     prog_not: "NOT",
     prog_word_bits: "{}-bit",
+    prog_control: "CTL",
     prog_signed: "Signed",
     prog_unsigned: "Unsigned",
     prog_ascii: "ASCII",
@@ -199,6 +201,7 @@ pub const PT_BR: Strings = Strings {
     prog_base_bin: "BIN",
     prog_not: "NOT",
     prog_word_bits: "{}-bit",
+    prog_control: "CTL",
     prog_signed: "Com sinal",
     prog_unsigned: "Sem sinal",
     prog_ascii: "ASCII",
@@ -226,4 +229,19 @@ pub const fn strings(locale: Locale) -> &'static Strings {
         Locale::EnUs => &EN_US,
         Locale::PtBr => &PT_BR,
     }
+}
+
+/// Replaces the canonical operator tokens emitted by `calc-core` with localized catalog words.
+pub fn localize_prog_expression(expr: &str, s: &Strings) -> String {
+    expr.split_whitespace()
+        .map(|token| match token {
+            "AND" => s.prog_and,
+            "OR" => s.prog_or,
+            "NOR" => s.prog_nor,
+            "XOR" => s.prog_xor,
+            "Mod" => s.prog_mod,
+            _ => token,
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
