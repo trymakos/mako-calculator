@@ -14,9 +14,9 @@ Objective acceptance criteria to validate **Phase 0** (`mako-sdk` + `mako-calcul
 ## Acceptance Criteria (Tests & Performance)
 
 - [x] **Idle RAM (Windows):** Working Set **0.20–0.30 MiB** after the idle policy (peak 14.20 MiB; private 3.30–3.38 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
-- [ ] **Idle RAM (Linux):** comparable RSS not measured yet; `scripts/measure.sh` and the CI `measure-linux` job are ready, result pending.
+- [x] **Idle RAM (Linux):** RSS **10.51–10.56 MiB** after a 3.5 s settle in CI (Ubuntu/Xvfb, untrimmed; peak 10.56 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
 - [x] **Idle CPU (Windows):** **0.0000 s over 10 s** (0.000% of one core and of 16 logical processors) at rest — see [acceptance.md](acceptance.md).
-- [ ] **Idle CPU (Linux):** pending the same Linux run.
+- [x] **Idle CPU (Linux):** **0.0000 s over 10 s** (0.000% of one core and of 4 logical processors) in the same CI run.
 - [x] **Headless Coverage (`mako-test`):**
   - [x] Enabling Scientific mode expands window width and keeps all buttons inside visible bounds.
   - [x] Opening the left history drawer extends window geometry without layout collisions.
@@ -24,4 +24,4 @@ Objective acceptance criteria to validate **Phase 0** (`mako-sdk` + `mako-calcul
   - [x] Switching themes between *Golden Gate* and *macOS 10* recomputes layout cleanly without overflow or panics.
   - [x] Physical keyboard flows (digits, operators, Enter, Escape, Backspace, Ctrl+C/Ctrl+V) pass 100%.
 
-Exact test names and evidence: [acceptance.md](acceptance.md). Windows 10 and Linux runtime measurements are still pending.
+Exact test names and evidence: [acceptance.md](acceptance.md). Windows 10 runtime measurement is still pending; the Linux run has the untrimmed-idle and SIGTERM-termination caveats recorded there.

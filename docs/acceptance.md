@@ -67,17 +67,32 @@ On 2026-12-29:
   - The compressed audit is pixel-identical to the previous uncompressed output (31,896,610 → 685,056 bytes).
   - Baseline test runs on Windows; it is marked ignored on non-Windows until a Linux baseline is generated.
 
-## Linux measurement — pending
+## Linux measurement (CI)
 
-This Windows host has no Linux runtime, so **no Linux runtime or RSS/CPU number has been measured yet**. `scripts/measure.sh` is syntax-checked with `bash -n`. The `measure-linux` job in `.github/workflows/ci.yml` builds the release on `ubuntu-latest` and runs:
+The `measure-linux` job in `.github/workflows/ci.yml` builds the release on `ubuntu-latest` and runs:
 
 ```bash
 xvfb-run -a bash scripts/measure.sh
 ```
 
-The `check` job compiles and tests on Ubuntu, but that is not a runtime measurement. Record the Linux numbers here after the first published run; until then the Linux items in [spec.md](spec.md) remain unchecked.
+The first published run, [calculator CI run 52466201063](https://github.com/trymakos/mako-calculator/actions/runs/52466201063), ran `measure-linux` successfully on `ubuntu-latest`:
 
-Linux methodology caveats: the current Linux host does not implement the Windows 2 s idle trim, so `scripts/measure.sh` waits 3.5 s and measures the untrimmed idle app; Linux RSS is therefore not directly comparable to the trimmed Windows WorkingSet. The script closes the app with SIGTERM. Under Xvfb (no window manager) the app has no close-request path, so exit status 143 (terminated by SIGTERM) is the documented accepted termination; exit 0 is also accepted. Any other exit status, or needing SIGKILL, fails the run. Read the pending Linux numbers with these caveats.
+| Item | Value |
+| --- | --- |
+| OS | Linux 7.0.0-1024-azure x86_64 |
+| Logical processors | 4 |
+| Build | release profile, `cargo build --release -p calc-app` |
+| Binary | 3,333,560 bytes; SHA-256 `f090ad20ab9307b07697ebf7222f60b7eaa97227eadb706359d35591590ab933` |
+| Run | 2 runs, 3.5 s settle, 10 s CPU sample, under `xvfb-run` |
+
+| Run | WorkingSet (VmRSS) after settle | after 10 s sample | RSS anon | Peak | CPU time over 10 s | % of one core | % of 4 cores | Exit |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | 10.56 MiB | 10.56 MiB | 3.62 MiB | 10.56 MiB | 0.0000 s | 0.000% | 0.000% | SIGTERM, 143 |
+| 2 | 10.51 MiB | 10.51 MiB | 3.62 MiB | 10.51 MiB | 0.0000 s | 0.000% | 0.000% | SIGTERM, 143 |
+
+**Result: PASS** against the `< 20 MB` target: idle RSS **10.51–10.56 MiB**, peak 10.56 MiB, idle CPU 0.0000 s over 10 s (0.000%), no forced kill.
+
+Linux methodology caveats: the current Linux host does not implement the Windows 2 s idle trim, so `scripts/measure.sh` waits 3.5 s and measures the untrimmed idle app; Linux RSS is therefore not directly comparable to the trimmed Windows WorkingSet. The script closes the app with SIGTERM. Under Xvfb (no window manager) the app has no close-request path, so exit status 143 (terminated by SIGTERM) is the documented accepted termination; exit 0 is also accepted. Any other exit status, or needing SIGKILL, fails the run. The `check` job also passed on both `windows-latest` and `ubuntu-latest` in the same CI run; the SDK CI run [52466191092](https://github.com/trymakos/mako-sdk/actions/runs/52466191092) passed too.
 
 ## Pin and clean-clone verification
 
@@ -86,14 +101,14 @@ Linux methodology caveats: the current Linux host does not implement the Windows
 - `Cargo.lock`: all seven `mako-*` crates record `git+https://github.com/trymakos/mako-sdk.git?tag=v0.1.0#41bc0f584f02ffc53763a9a742454e22546545fa`; no path sources.
 - Local `[patch]` caveat: Cargo resolves the git ref before applying `[patch]`, so local development with `[patch]` requires the pinned tag to exist on the remote. With a local-only tag, Cargo tries GitHub and fails with `failed to find tag v0.1.0`.
 - Pre-publication checks:
-  - With `.cargo/config.toml` moved aside and the tag fetched from a bare local mirror of the SDK, `cargo test --workspace` passed (27 passed, 1 ignored) and `Cargo.lock` stayed on the tag sources.
+  - With `.cargo/config.toml` moved aside and the tag fetched from a bare local mirror of the SDK, `cargo test --workspace` passed (27 passed, 1 ignored, before the rollover test was added) and `Cargo.lock` stayed on the tag sources.
   - A fresh clone placed outside the repository tree (so no parent `.cargo/config.toml` could be found) passed the same suite against the mirror; its `Cargo.lock` also stayed on the tag sources.
-- **Against GitHub, pending:** the clean clone without `[patch]` must be repeated after the tag and `main` are pushed. That step requires the owner's go-ahead and is not yet claimed.
+- **Published and verified on GitHub:** `mako-sdk` `main` is at `41bc0f5` and tag `v0.1.0` is on the remote. At verification time `mako-calculator` `main` was at `cc35454` (later commits are docs-only acceptance updates). A fresh clone of `mako-calculator` `main` from GitHub, outside the repository tree and without `.cargo/config.toml`, ran `cargo test --workspace`: **28 passed, 0 failed, 1 ignored**, exit 0, and `Cargo.lock` remained on `?tag=v0.1.0#41bc0f5…`.
 
 ## Not covered by this evidence
 
 - Windows 10 (only Windows 11 build 26200 was measured).
-- Linux runtime RSS/CPU (pending above).
+- Linux's missing 2 s idle trim (measurement is untrimmed; see caveats above).
 - GPU usage (CPU renderer; not instrumented).
 - Accessibility, i18n/hardcoded-string gates and other B2/Phase 1 items.
 - Visual baselines on non-Windows platforms.
