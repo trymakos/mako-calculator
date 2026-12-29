@@ -4,6 +4,8 @@ Official Calculator application for the **Mako** ecosystem and **Phase 0 pilot a
 
 License: **GNU General Public License v3.0** (`GPL-3.0-only`). See [LICENSE](LICENSE).
 
+> **Production status:** this repository is the v2 pilot. The production Mako calculator is still the monorepo implementation; cutover is **deferred** pending the readiness gate in [docs/cutover.md](docs/cutover.md).
+
 ## Pilot Goals
 
 - **Ultra-low RAM:** **< 20 MB** at rest (no GPU context initialized).
@@ -20,7 +22,7 @@ Measured Phase 0 results and reproduction commands are recorded in [docs/accepta
 
 | Directory | Safety | Responsibility |
 | --- | --- | --- |
-| `crates/calc-core` | `#![forbid(unsafe_code)]` | Pure math engine (decimal, scientific, converter, history, preferences) — zero UI/OS |
+| `crates/calc-core` | `#![forbid(unsafe_code)]` | Pure math engine (decimal, scientific, programmer, history); converter, RPN and preference persistence are not yet ported (B6 parity gaps; see [docs/cutover.md](docs/cutover.md)) — zero UI/OS |
 | `crates/calc-app` | `#![forbid(unsafe_code)]` | Declarative MVU UI over `mako-sdk` + app-local i18n catalog |
 | `assets/` | — | Application icons and static metadata |
 
@@ -33,4 +35,5 @@ Keep `mako-sdk` and `mako-calculator` as sibling directories (`../mako-sdk`), th
 - [App Architecture](docs/architecture.md)
 - [Pilot Specification (MVP)](docs/spec.md)
 - [Acceptance Evidence](docs/acceptance.md)
+- [Cutover Readiness (B6, deferred)](docs/cutover.md)
 - [Engineering & AI Rules](AGENTS.md)
