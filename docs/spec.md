@@ -13,11 +13,15 @@ Objective acceptance criteria to validate **Phase 0** (`mako-sdk` + `mako-calcul
 
 ## Acceptance Criteria (Tests & Performance)
 
-- [ ] **Idle RAM:** Working Set **< 20 MB** on Windows 10/11 and comparable RSS on Linux.
-- [ ] **Idle CPU:** **0%** once interactions/animations settle.
-- [ ] **Headless Coverage (`mako-test`):**
-  - [ ] Enabling Scientific mode expands window width and keeps all buttons inside visible bounds.
-  - [ ] Opening the left history drawer extends window geometry without layout collisions.
-  - [ ] Right-click opens `mako_ui::ContextMenu` with working Copy/Paste/Mode actions.
-  - [ ] Switching themes between *Golden Gate* and *macOS 10* recomputes layout cleanly without overflow or panics.
-  - [ ] Physical keyboard flows (digits, operators, Enter, Escape, Backspace, Ctrl+C/Ctrl+V) pass 100%.
+- [x] **Idle RAM (Windows):** Working Set **0.21 MiB** after the idle policy (peak 16.38 MiB; private 3.61 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
+- [ ] **Idle RAM (Linux):** comparable RSS not measured yet; `scripts/measure.sh` and the CI `measure-linux` job are ready, result pending.
+- [x] **Idle CPU (Windows):** **0.0000 s over 10 s** (0.000% of one core and of 16 logical processors) at rest — see [acceptance.md](acceptance.md).
+- [ ] **Idle CPU (Linux):** pending the same Linux run.
+- [x] **Headless Coverage (`mako-test`):**
+  - [x] Enabling Scientific mode expands window width and keeps all buttons inside visible bounds.
+  - [x] Opening the left history drawer extends window geometry without layout collisions.
+  - [x] Right-click opens `mako_ui::ContextMenu` with working Copy/Paste/Mode actions.
+  - [x] Switching themes between *Golden Gate* and *macOS 10* recomputes layout cleanly without overflow or panics.
+  - [x] Physical keyboard flows (digits, operators, Enter, Escape, Backspace, Ctrl+C/Ctrl+V) pass 100%.
+
+Exact test names and evidence: [acceptance.md](acceptance.md). Windows 10 and Linux runtime measurements are still pending.

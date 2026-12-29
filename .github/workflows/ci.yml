@@ -27,3 +27,22 @@ jobs:
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test --workspace
+
+  measure-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Linux runtime and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libxkbcommon0 libxkbcommon-x11-0 \
+            libwayland-client0 libx11-6 libxcb1 libxrandr2 libxi6 libxcursor1 \
+            libxinerama1 libxss1 libxtst6 libxext6 libxrender1 libxfixes3
+
+      - name: Build release
+        run: cargo build --release -p calc-app
+
+      - name: Measure idle memory and CPU under Xvfb
+        run: xvfb-run -a bash scripts/measure.sh

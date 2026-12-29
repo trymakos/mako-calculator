@@ -1,0 +1,92 @@
+# Phase 0 Acceptance Evidence — 2026-12-29
+
+This file records what was actually run for B1. It is evidence, not a target list; the requirements live in [spec.md](spec.md).
+
+## Environment and build
+
+| Item | Value |
+| --- | --- |
+| SDK | `v0.1.0` tag → commit `41bc0f5` |
+| Calculator | branch `b1-acceptance-release`; application code at `0f9efec`; this document and the measurement scripts are in the following commit |
+| OS | Microsoft Windows NT 10.0.26200.0 (Windows 11), x64 |
+| Logical processors | 16 |
+| Build | `cargo build --release -p calc-app` (release profile; SDK read from the tag commit through the local `.cargo/config.toml` `[patch]`, because publication was pending) |
+| Binary | 1,389,568 bytes; SHA-256 `fefaac160592c20bfbf680f6e32fc897a0742b8b9c7e2d37696e93160effe248` |
+
+## Windows idle measurement
+
+Command, after the release build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\measure.ps1 -Runs 2
+```
+
+Method: start the release calculator, wait 3.5 s so the 2 s `IdleMemoryPolicy` releases the DIB and font caches, record current/private/peak WorkingSet, sample `TotalProcessorTime` for 10 s, then close the window via `CloseMainWindow()` and wait up to 5 s.
+
+| Run | WorkingSet after settle | WorkingSet after 10 s sample | Private after settle | Peak WorkingSet | CPU time over 10 s | % of one core | % of 16 cores | Close |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | 0.21 MiB | 0.21 MiB | 3.57 MiB | 16.36 MiB | 0.0000 s | 0.000% | 0.000% | WM_CLOSE, exit 0 |
+| 2 | 0.21 MiB | 0.21 MiB | 3.61 MiB | 16.38 MiB | 0.0000 s | 0.000% | 0.000% | WM_CLOSE, exit 0 |
+
+**Result: PASS.**
+
+- Idle WorkingSet: **0.21 MiB** — under the `< 20 MB` target and the plan's tighter `< 2 MB` target.
+- Peak WorkingSet: **16.38 MiB** — also under 20 MB.
+- Idle CPU: **0.0000 s over 10 s = 0.000%** of one core and of all 16 logical processors. CPU is measured from .NET `Process.TotalProcessorTime`; this means no measurable CPU time at that resolution, not a proof of mathematical zero.
+- Both runs closed cleanly with exit code 0; no forced kill.
+- `PrivateMemorySize` (~3.6 MiB) is listed so the very small WorkingSet is not read alone.
+- The CPU renderer creates no GPU context; GPU usage was not instrumented.
+
+## Automated tests and visual baselines
+
+Commands:
+
+```powershell
+cargo test --workspace
+cargo test -p calc-app --test visual_snapshots snapshot_baselines_match
+```
+
+On 2026-12-29:
+
+- `mako-sdk` workspace: **41 passed, 0 failed**.
+- `mako-calculator` workspace: **27 passed, 0 failed, 1 ignored** (the ignored test is the offline PNG audit; the baseline assertion itself ran and passed).
+- New acceptance tests (`crates/calc-app/tests/acceptance_matrix.rs`), 5 passed:
+  - `physical_keyboard_covers_digits_operators_enter_backspace_and_escape`
+  - `programmer_keyboard_hex_backspace_and_clear_work`
+  - `all_theme_color_and_mode_combinations_relayout_without_clipping`
+  - `history_drawer_keeps_layout_clean_in_both_themes_and_color_modes`
+  - `theme_switch_roundtrip_via_canonical_menu_restores_geometry`
+- Existing `headless_pilot` suite: 10 passed, including `idle_frame_emits_zero_dirty_rects` and Ctrl+C / Ctrl+V.
+- Visual baselines: 10 committed PNGs under `crates/calc-app/tests/snapshots/`, **685,056 bytes total**.
+  - `snapshot_baselines_match` renders all 10 scenes and compares bytes with the committed files.
+  - A one-pixel change in `07_basic_dark_2x.png` made the test fail, naming that file; restoring it made the test pass again.
+  - `mako-test` now writes zlib-compressed PNGs; its `png_output_is_compressed_and_roundtrips` test decompresses the IDAT and verifies it matches the RGBA scanlines.
+  - The compressed audit is pixel-identical to the previous uncompressed output (31,896,610 → 685,056 bytes).
+  - Baseline test runs on Windows; it is marked ignored on non-Windows until a Linux baseline is generated.
+
+## Linux measurement — pending
+
+This Windows host has no Linux runtime, so **no Linux runtime or RSS/CPU number has been measured yet**. `scripts/measure.sh` is syntax-checked with `bash -n`. The `measure-linux` job in `.github/workflows/ci.yml` builds the release on `ubuntu-latest` and runs:
+
+```bash
+xvfb-run -a bash scripts/measure.sh
+```
+
+The `check` job compiles and tests on Ubuntu, but that is not a runtime measurement. Record the Linux numbers here after the first published run; until then the Linux items in [spec.md](spec.md) remain unchecked.
+
+## Pin and clean-clone verification
+
+- SDK tag: `v0.1.0` on commit `41bc0f5` (annotated).
+- Calculator `Cargo.toml`: all five SDK dependencies use `tag = "v0.1.0"`; `.cargo/config.toml.example` includes `mako-glass`.
+- `Cargo.lock`: all seven `mako-*` crates record `git+https://github.com/trymakos/mako-sdk.git?tag=v0.1.0#41bc0f584f02ffc53763a9a742454e22546545fa`; no path sources.
+- Local `[patch]` caveat: Cargo resolves the git ref before applying `[patch]`, so local development with `[patch]` requires the pinned tag to exist on the remote. With a local-only tag, Cargo tries GitHub and fails with `failed to find tag v0.1.0`.
+- Pre-publication check: against a bare local mirror of the SDK (with the tag) and with `.cargo/config.toml` moved aside, `cargo test --workspace` passed (27 passed, 1 ignored) and `Cargo.lock` stayed on the tag sources.
+- **Against GitHub, pending:** the clean clone without `[patch]` must be repeated after the tag and `main` are pushed. That step requires the owner's go-ahead and is not yet claimed.
+
+## Not covered by this evidence
+
+- Windows 10 (only Windows 11 build 26200 was measured).
+- Linux runtime RSS/CPU (pending above).
+- GPU usage (CPU renderer; not instrumented).
+- Accessibility, i18n/hardcoded-string gates and other B2/Phase 1 items.
+- Visual baselines on non-Windows platforms.
