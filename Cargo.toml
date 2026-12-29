@@ -13,11 +13,11 @@ publish = false
 
 [workspace.dependencies]
 calc-core = { path = "crates/calc-core" }
-mako-core = { git = "https://github.com/trymakos/mako-sdk.git", branch = "main" }
-mako-theme = { git = "https://github.com/trymakos/mako-sdk.git", branch = "main" }
-mako-ui = { git = "https://github.com/trymakos/mako-sdk.git", branch = "main" }
-mako-platform = { git = "https://github.com/trymakos/mako-sdk.git", branch = "main" }
-mako-test = { git = "https://github.com/trymakos/mako-sdk.git", branch = "main" }
+mako-core = { git = "https://github.com/trymakos/mako-sdk.git", tag = "v0.1.0" }
+mako-theme = { git = "https://github.com/trymakos/mako-sdk.git", tag = "v0.1.0" }
+mako-ui = { git = "https://github.com/trymakos/mako-sdk.git", tag = "v0.1.0" }
+mako-platform = { git = "https://github.com/trymakos/mako-sdk.git", tag = "v0.1.0" }
+mako-test = { git = "https://github.com/trymakos/mako-sdk.git", tag = "v0.1.0" }
 
 [profile.release]
 opt-level = "z"

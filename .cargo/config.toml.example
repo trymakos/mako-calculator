@@ -1,9 +1,12 @@
 # Copy this file to `.cargo/config.toml` to develop `mako-calculator`
 # alongside a local `mako-sdk` checkout at `../mako-sdk`.
 # `.cargo/config.toml` is ignored by Git.
+# Cargo resolves the git ref declared in Cargo.toml before applying this patch,
+# so the pinned tag must exist on origin (a local-only tag is not enough).
 
 [patch."https://github.com/trymakos/mako-sdk.git"]
 mako-core = { path = "../mako-sdk/crates/mako-core" }
+mako-glass = { path = "../mako-sdk/crates/mako-glass" }
 mako-theme = { path = "../mako-sdk/crates/mako-theme" }
 mako-ui = { path = "../mako-sdk/crates/mako-ui" }
 mako-render-cpu = { path = "../mako-sdk/crates/mako-render-cpu" }
