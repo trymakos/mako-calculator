@@ -19,6 +19,9 @@
 *.png
 *.jpg
 
+# Checked-in visual acceptance baselines
+!crates/calc-app/tests/snapshots/*.png
+
 # Editor / OS
 .vscode/
 .idea/
