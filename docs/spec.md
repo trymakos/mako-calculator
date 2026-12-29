@@ -13,8 +13,8 @@ Objective acceptance criteria to validate **Phase 0** (`mako-sdk` + `mako-calcul
 
 ## Acceptance Criteria (Tests & Performance)
 
-- [x] **Idle RAM (Windows):** Working Set **0.21 MiB** after the idle policy (peak 14.25 MiB; private 3.34–3.37 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
-- [x] **Idle RAM (Linux):** RSS **10.67 MiB** after a 3.5 s settle in CI (Ubuntu/Xvfb, untrimmed; peak 10.67 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
+- [x] **Idle RAM (Windows):** Working Set **0.20–0.30 MiB** after the idle policy (peak 16.38 MiB; private 3.57–3.59 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
+- [x] **Idle RAM (Linux):** RSS **10.62–10.64 MiB** after a 3.5 s settle in CI (Ubuntu/Xvfb, untrimmed; peak 10.64 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
 - [x] **Idle CPU (Windows):** **0.0000 s over 10 s** (0.000% of one core and of 16 logical processors) at rest — see [acceptance.md](acceptance.md).
 - [x] **Idle CPU (Linux):** **0.0000 s over 10 s** (0.000% of one core and of 4 logical processors) in the same CI run.
 - [x] **Headless Coverage (`mako-test`):**

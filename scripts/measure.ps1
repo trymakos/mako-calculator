@@ -8,6 +8,9 @@
   memory, samples TotalProcessorTime over SampleSeconds, closes the window
   gracefully, and prints one line per run plus a summary. Exits non-zero if a
   run fails, exits with a non-zero code, or the app has to be killed.
+  The pointer is parked at the top-left for the measurement and restored
+  afterwards, so hover animation over the centered window is not counted as
+  idle load.
 
   Example:
     cargo build --release -p calc-app
@@ -51,6 +54,20 @@ Write-Host "exe=$exePath"
 Write-Host "binary_bytes=$($binary.Length) binary_sha256=$sha256"
 Write-Host "os=$os logical_processors=$cores settle_ms=$SettleMs sample_seconds=$SampleSeconds runs=$Runs"
 
+$cursorParked = $false
+$savedCursor = $null
+try {
+    Add-Type -AssemblyName System.Windows.Forms
+    $savedCursor = [System.Windows.Forms.Cursor]::Position
+    [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(2, 2)
+    $cursorParked = $true
+    Write-Host 'cursor=parked-at-2,2'
+}
+catch {
+    Write-Warning "could not park the pointer: $($_.Exception.Message)"
+}
+
+try {
 $results = @()
 $failed = $false
 $forcedTotal = $false
@@ -147,3 +164,9 @@ $within20 = $wsStats.Maximum -lt 20.0
 Write-Host ("summary idle_working_set_mb min={0} max={1} avg={2} peak_max={3} cpu_seconds_max={4} cpu_pct_one_core_max={5} cpu_pct_total_max={6} within_20mb_target={7}" -f `
     ([Math]::Round($wsStats.Minimum, 2)).ToString('F2', $inv), ([Math]::Round($wsStats.Maximum, 2)).ToString('F2', $inv), ([Math]::Round($wsStats.Average, 2)).ToString('F2', $inv), ([Math]::Round($peakMax, 2)).ToString('F2', $inv), ([Math]::Round($cpuSecStats.Maximum, 4)).ToString('F4', $inv), ([Math]::Round($cpuStats.Maximum, 3)).ToString('F3', $inv), ([Math]::Round($cpuTotalStats.Maximum, 3)).ToString('F3', $inv), $within20)
 Write-Host 'RESULT: OK'
+}
+finally {
+    if ($cursorParked -and $savedCursor) {
+        [System.Windows.Forms.Cursor]::Position = $savedCursor
+    }
+}
