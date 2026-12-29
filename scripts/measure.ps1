@@ -7,7 +7,7 @@
   Starts the release executable, waits for SettleMs, records current and peak
   memory, samples TotalProcessorTime over SampleSeconds, closes the window
   gracefully, and prints one line per run plus a summary. Exits non-zero if a
-  run fails or the app has to be killed.
+  run fails, exits with a non-zero code, or the app has to be killed.
 
   Example:
     cargo build --release -p calc-app
@@ -89,8 +89,14 @@ for ($run = 1; $run -le $Runs; $run++) {
                 $forced = $true
             }
         }
-        $exitCode = if ($proc.HasExited) { $proc.ExitCode } else { $null }
+        $exited = $proc.HasExited
+        $exitCode = if ($exited) { $proc.ExitCode } else { $null }
+        if (-not $exited) { throw 'process did not exit after close/kill' }
         if ($forced) { $forcedTotal = $true }
+        if (-not $forced -and $exitCode -ne 0) {
+            $failed = $true
+            Write-Warning "run $run exited with code $exitCode (not a clean exit)"
+        }
 
         $r = [pscustomobject]@{
             Run = $run
@@ -112,10 +118,18 @@ for ($run = 1; $run -le $Runs; $run++) {
     catch {
         $failed = $true
         Write-Warning "run $run failed: $($_.Exception.Message)"
-        if ($proc -and -not $proc.HasExited) { try { $proc.Kill() } catch { } }
     }
     finally {
-        if ($proc) { $proc.Dispose() }
+        if ($proc) {
+            if (-not $proc.HasExited) {
+                $failed = $true
+                $forcedTotal = $true
+                try { $proc.Kill() } catch { }
+                try { [void]$proc.WaitForExit(2000) } catch { }
+                Write-Warning "run $run left a running process; killed it during cleanup"
+            }
+            $proc.Dispose()
+        }
     }
 }
 

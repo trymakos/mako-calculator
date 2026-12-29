@@ -13,7 +13,7 @@ Objective acceptance criteria to validate **Phase 0** (`mako-sdk` + `mako-calcul
 
 ## Acceptance Criteria (Tests & Performance)
 
-- [x] **Idle RAM (Windows):** Working Set **0.21 MiB** after the idle policy (peak 16.38 MiB; private 3.61 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
+- [x] **Idle RAM (Windows):** Working Set **0.20–0.30 MiB** after the idle policy (peak 14.20 MiB; private 3.30–3.38 MiB) — under the 20 MB target. See [acceptance.md](acceptance.md).
 - [ ] **Idle RAM (Linux):** comparable RSS not measured yet; `scripts/measure.sh` and the CI `measure-linux` job are ready, result pending.
 - [x] **Idle CPU (Windows):** **0.0000 s over 10 s** (0.000% of one core and of 16 logical processors) at rest — see [acceptance.md](acceptance.md).
 - [ ] **Idle CPU (Linux):** pending the same Linux run.

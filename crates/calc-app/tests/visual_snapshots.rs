@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use calc_app::CalculatorApp;
-use calc_core::{HistoryEntry, now_unix_seconds};
+use calc_core::{HistoryBucket, HistoryEntry, bucket_for, now_unix_seconds};
 use mako_core::{Color, ColorMode, Locale, MotionPreference, ThemeId};
 use mako_test::TestHarness;
 use mako_ui::{Key, Modifiers, TrafficButton};
@@ -19,13 +19,17 @@ fn baseline_dir() -> PathBuf {
 }
 
 fn realistic_history() -> Vec<HistoryEntry> {
-    let now = now_unix_seconds();
+    realistic_history_at(now_unix_seconds())
+}
+
+fn realistic_history_at(now: i64) -> Vec<HistoryEntry> {
+    let today_start = now - now.rem_euclid(86_400);
     let three_days_ago = now.saturating_sub(3 * 86_400);
     vec![
         HistoryEntry {
             expression: "99".into(),
             result: "99".into(),
-            timestamp_unix_s: now.saturating_sub(60),
+            timestamp_unix_s: today_start,
         },
         HistoryEntry {
             expression: "10 + 5555".into(),
@@ -296,4 +300,23 @@ fn snapshot_baselines_match() {
         temp.display()
     );
     let _ = std::fs::remove_dir_all(&temp);
+}
+
+#[test]
+fn history_fixture_is_stable_around_utc_midnight() {
+    for now in [86_430_i64, 172_799, 1_700_000_000] {
+        let history = realistic_history_at(now);
+        assert_eq!(
+            bucket_for(history[0].timestamp_unix_s, now),
+            HistoryBucket::Today,
+            "first history entry must stay in Today for now={now}"
+        );
+        for entry in &history[1..] {
+            assert_eq!(
+                bucket_for(entry.timestamp_unix_s, now),
+                HistoryBucket::Last7Days,
+                "remaining entries must stay in Last7Days for now={now}"
+            );
+        }
+    }
 }
